@@ -25,8 +25,8 @@ interface AggregateRow {
   version: number;
   draftRevisionId: string | null;
   publishedRevisionId: string | null;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 interface RevisionRow<T> {
@@ -34,18 +34,34 @@ interface RevisionRow<T> {
   organisationId: string;
   version: number;
   snapshot: T;
-  createdAt: Date;
+  createdAt: Date | string;
   createdByAdminId: string;
 }
 
 const PROFILE_ORGANISATION_KEY = "tgg-hub";
 
+function asDate(value: Date | string): Date {
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("A persisted timestamp could not be parsed.");
+  }
+  return date;
+}
+
 function toProfileAggregate(row: AggregateRow): OrganisationProfileAggregate {
-  return row;
+  return {
+    ...row,
+    createdAt: asDate(row.createdAt),
+    updatedAt: asDate(row.updatedAt),
+  };
 }
 
 function toConfigurationAggregate(row: AggregateRow): OrganisationConfigurationAggregate {
-  return row;
+  return {
+    ...row,
+    createdAt: asDate(row.createdAt),
+    updatedAt: asDate(row.updatedAt),
+  };
 }
 
 async function loadConfigurationSnapshot(
@@ -139,7 +155,7 @@ async function loadConfigurationSnapshot(
 export function createOrganisationPersistence(database: AppDatabase) {
   const profileRepository = {
     async getAggregate(): Promise<unknown> {
-      return first<AggregateRow>(await database.execute(sql`
+      const aggregate = first<AggregateRow>(await database.execute(sql`
         SELECT p.organisation_id AS "organisationId",
           p.version,
           p.draft_revision_id AS "draftRevisionId",
@@ -151,6 +167,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
         WHERE o.organisation_key = ${PROFILE_ORGANISATION_KEY}
         LIMIT 1
       `));
+      return aggregate ? toProfileAggregate(aggregate) : null;
     },
 
     async recordPreview(input: { readonly actorId: string; readonly organisationId: string; readonly revisionId: string; readonly previewedAt: Date }): Promise<void> {
@@ -166,7 +183,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
     },
 
     async getRevision(revisionId: string): Promise<unknown> {
-      return first<RevisionRow<OrganisationProfileRevision["snapshot"]>>(
+      const revision = first<RevisionRow<OrganisationProfileRevision["snapshot"]>>(
         await database.execute(sql`
           SELECT id, organisation_id AS "organisationId", version, snapshot,
             created_at AS "createdAt", created_by_admin_id AS "createdByAdminId"
@@ -175,17 +192,18 @@ export function createOrganisationPersistence(database: AppDatabase) {
           LIMIT 1
         `),
       );
+      return revision ? { ...revision, createdAt: asDate(revision.createdAt) } : null;
     },
 
     async getPublishedProfile(): Promise<OrganisationProfile | null> {
       return database.transaction(async (tx) => {
         const row = first<{
           organisationId: string;
-          organisationCreatedAt: Date;
+          organisationCreatedAt: Date | string;
           id: string;
           version: number;
           snapshot: OrganisationProfileRevision["snapshot"];
-          createdAt: Date;
+          createdAt: Date | string;
           createdByAdminId: string;
         }>(await tx.execute(sql`
           SELECT o.id AS "organisationId",
@@ -206,8 +224,8 @@ export function createOrganisationPersistence(database: AppDatabase) {
         return {
           id: row.organisationId,
           ...row.snapshot,
-          createdAt: row.organisationCreatedAt,
-          updatedAt: row.createdAt,
+          createdAt: asDate(row.organisationCreatedAt),
+          updatedAt: asDate(row.createdAt),
         };
       });
     },
@@ -427,7 +445,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
 
   const configurationRepository = {
     async getAggregate(organisationId: string): Promise<unknown> {
-      return first<AggregateRow>(await database.execute(sql`
+      const aggregate = first<AggregateRow>(await database.execute(sql`
         SELECT organisation_id AS "organisationId", version,
           draft_revision_id AS "draftRevisionId",
           published_revision_id AS "publishedRevisionId",
@@ -436,6 +454,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
         WHERE organisation_id = ${organisationId}::uuid
         LIMIT 1
       `));
+      return aggregate ? toConfigurationAggregate(aggregate) : null;
     },
 
     async recordPreview(input: { readonly actorId: string; readonly organisationId: string; readonly revisionId: string; readonly previewedAt: Date }): Promise<void> {
@@ -461,19 +480,20 @@ export function createOrganisationPersistence(database: AppDatabase) {
         `),
       );
       if (!revision) return null;
+      const createdAt = asDate(revision.createdAt);
       const snapshot = await database.transaction((tx) =>
-        loadConfigurationSnapshot(tx, revisionId, revision.organisationId, revision.createdAt),
+        loadConfigurationSnapshot(tx, revisionId, revision.organisationId, createdAt),
       );
       if (!snapshot) return null;
       const { updatedAt: _updatedAt, ...configurationSnapshot } = snapshot;
-      return { ...revision, snapshot: configurationSnapshot };
+      return { ...revision, createdAt, snapshot: configurationSnapshot };
     },
 
     async getPublishedConfiguration(organisationId: string): Promise<OrganisationPublicConfiguration | null> {
       return database.transaction(async (tx) => {
         const row = first<{
           revisionId: string;
-          createdAt: Date;
+          createdAt: Date | string;
         }>(await tx.execute(sql`
           SELECT r.id AS "revisionId", r.created_at AS "createdAt"
           FROM app.organisation_site_settings s
@@ -483,7 +503,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
           LIMIT 1
         `));
         if (!row) return null;
-        return loadConfigurationSnapshot(tx, row.revisionId, organisationId, row.createdAt);
+        return loadConfigurationSnapshot(tx, row.revisionId, organisationId, asDate(row.createdAt));
       });
     },
 
