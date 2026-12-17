@@ -1,5 +1,8 @@
 import {
+  isValidAggregateVersion,
   isValidOrganisationPublicConfiguration,
+  type OrganisationConfigurationAggregate,
+  type OrganisationConfigurationRevision,
   type OrganisationPublicConfiguration,
 } from "../domain/organisation";
 
@@ -11,7 +14,7 @@ type EditableOrganisationConfiguration = Omit<
 export interface UpdateOrganisationPublicConfigurationCommand {
   readonly actorId: string;
   readonly organisationId: string;
-  readonly expectedUpdatedAt: Date;
+  readonly expectedVersion: number;
   readonly configuration: EditableOrganisationConfiguration;
 }
 
@@ -20,27 +23,23 @@ export interface OrganisationConfigurationWriteAuthorizer {
 }
 
 export interface OrganisationConfigurationWriteRepository {
-  getPublicConfiguration(organisationId: string): Promise<unknown>;
-  /**
-   * Implementations must atomically replace the configuration, append the
-   * corresponding audit event and enqueue any required post-commit work.
-   */
-  updatePublicConfiguration(input: {
-    readonly configuration: OrganisationPublicConfiguration;
-    readonly expectedUpdatedAt: Date;
+  getAggregate(organisationId: string): Promise<unknown>;
+  /** Appends an immutable configuration revision and advances only the draft pointer. */
+  saveDraft(input: {
+    readonly organisationId: string;
+    readonly expectedVersion: number;
+    readonly snapshot: EditableOrganisationConfiguration;
     readonly actorId: string;
-  }): Promise<"updated" | "not_found" | "conflict">;
+    readonly createdAt: Date;
+  }): Promise<
+    | { readonly status: "saved"; readonly revision: OrganisationConfigurationRevision; readonly aggregate: OrganisationConfigurationAggregate }
+    | { readonly status: "not_found" | "conflict" }
+  >;
 }
 
 export type UpdateOrganisationPublicConfigurationResult =
-  | {
-      readonly ok: true;
-      readonly configuration: OrganisationPublicConfiguration;
-    }
-  | {
-      readonly ok: false;
-      readonly reason: "not_authorized" | "invalid_input" | "not_found" | "conflict";
-    };
+  | { readonly ok: true; readonly revision: OrganisationConfigurationRevision; readonly aggregate: OrganisationConfigurationAggregate }
+  | { readonly ok: false; readonly reason: "not_authorized" | "invalid_input" | "not_found" | "conflict" };
 
 export async function updateOrganisationPublicConfiguration(
   command: UpdateOrganisationPublicConfigurationCommand,
@@ -53,7 +52,7 @@ export async function updateOrganisationPublicConfiguration(
   if (
     !isNonEmpty(command.actorId) ||
     !isNonEmpty(command.organisationId) ||
-    !isValidDate(command.expectedUpdatedAt)
+    !isValidAggregateVersion(command.expectedVersion)
   ) {
     return { ok: false, reason: "invalid_input" };
   }
@@ -62,71 +61,62 @@ export async function updateOrganisationPublicConfiguration(
     return { ok: false, reason: "not_authorized" };
   }
 
-  const currentValue = await dependencies.repository.getPublicConfiguration(
-    command.organisationId,
-  );
-
-  if (
-    !isValidOrganisationPublicConfiguration(currentValue) ||
-    currentValue.organisationId !== command.organisationId
-  ) {
+  const aggregateValue = await dependencies.repository.getAggregate(command.organisationId);
+  if (!isValidConfigurationAggregate(aggregateValue) ||
+      aggregateValue.organisationId !== command.organisationId) {
     return { ok: false, reason: "not_found" };
   }
-
-  if (currentValue.updatedAt.getTime() !== command.expectedUpdatedAt.getTime()) {
+  if (aggregateValue.version !== command.expectedVersion) {
     return { ok: false, reason: "conflict" };
   }
 
-  const updatedAt = (dependencies.now ?? (() => new Date()))();
-  if (!isValidDate(updatedAt)) {
+  const createdAt = (dependencies.now ?? (() => new Date()))();
+  if (!isValidDate(createdAt)) {
     return { ok: false, reason: "invalid_input" };
   }
 
-  const nextConfiguration = projectEditableConfiguration(
-    command.configuration,
-    command.organisationId,
-    updatedAt,
-  );
+  const snapshot = projectEditableConfiguration(command.configuration, command.organisationId, createdAt);
+  if (!snapshot) return { ok: false, reason: "invalid_input" };
 
-  if (!nextConfiguration) {
-    return { ok: false, reason: "invalid_input" };
-  }
-
-  const outcome = await dependencies.repository.updatePublicConfiguration({
-    configuration: nextConfiguration,
-    expectedUpdatedAt: command.expectedUpdatedAt,
+  const outcome = await dependencies.repository.saveDraft({
+    organisationId: command.organisationId,
+    expectedVersion: command.expectedVersion,
+    snapshot,
     actorId: command.actorId,
+    createdAt,
   });
-
-  if (outcome !== "updated") {
-    return { ok: false, reason: outcome };
+  if (outcome.status !== "saved") {
+    return { ok: false, reason: outcome.status };
   }
-
-  return { ok: true, configuration: nextConfiguration };
+  return { ok: true, revision: outcome.revision, aggregate: outcome.aggregate };
 }
 
-/**
- * Rebuilds the write model from approved fields only. This drops unknown
- * properties instead of allowing request payloads to persist extra data.
- */
+function isValidConfigurationAggregate(value: unknown): value is OrganisationConfigurationAggregate {
+  return isRecord(value) &&
+    isNonEmpty(value.organisationId) &&
+    isValidAggregateVersion(value.version) &&
+    isNullableId(value.draftRevisionId) &&
+    isNullableId(value.publishedRevisionId) &&
+    isValidDate(value.createdAt) &&
+    isValidDate(value.updatedAt);
+}
+
 function projectEditableConfiguration(
   value: unknown,
   organisationId: string,
   updatedAt: Date,
-): OrganisationPublicConfiguration | null {
-  if (
-    !isRecord(value) ||
-    !Array.isArray(value.homepageSections) ||
-    !Array.isArray(value.navigationItems) ||
-    !Array.isArray(value.footerLinks) ||
-    !Array.isArray(value.officialChannels) ||
-    !Array.isArray(value.brandAssets) ||
-    !value.homepageSections.every(isRecord) ||
-    !value.navigationItems.every(isRecord) ||
-    !value.footerLinks.every(isRecord) ||
-    !value.officialChannels.every(isRecord) ||
-    !value.brandAssets.every(isRecord)
-  ) {
+): Omit<OrganisationPublicConfiguration, "updatedAt"> | null {
+  if (!isRecord(value) ||
+      !Array.isArray(value.homepageSections) ||
+      !Array.isArray(value.navigationItems) ||
+      !Array.isArray(value.footerLinks) ||
+      !Array.isArray(value.officialChannels) ||
+      !Array.isArray(value.brandAssets) ||
+      !value.homepageSections.every(isRecord) ||
+      !value.navigationItems.every(isRecord) ||
+      !value.footerLinks.every(isRecord) ||
+      !value.officialChannels.every(isRecord) ||
+      !value.brandAssets.every(isRecord)) {
     return null;
   }
 
@@ -134,50 +124,38 @@ function projectEditableConfiguration(
     organisationId,
     updatedAt,
     homepageSections: value.homepageSections.map((section) => ({
-      key: section.key,
-      title: section.title,
-      visible: section.visible,
-      position: section.position,
-      contentRecordIds: section.contentRecordIds,
+      key: section.key, title: section.title, visible: section.visible,
+      position: section.position, contentRecordIds: section.contentRecordIds,
     })),
     navigationItems: value.navigationItems.map((item) => ({
-      id: item.id,
-      label: item.label,
-      href: item.href,
-      visible: item.visible,
-      position: item.position,
+      id: item.id, label: item.label, href: item.href,
+      visible: item.visible, position: item.position,
     })),
     footerLinks: value.footerLinks.map((link) => ({
-      id: link.id,
-      group: link.group,
-      label: link.label,
-      href: link.href,
-      visible: link.visible,
-      position: link.position,
+      id: link.id, group: link.group, label: link.label, href: link.href,
+      visible: link.visible, position: link.position,
     })),
     officialChannels: value.officialChannels.map((channel) => ({
-      id: channel.id,
-      label: channel.label,
-      href: channel.href,
+      id: channel.id, label: channel.label, href: channel.href,
     })),
     brandAssets: value.brandAssets.map((asset) => ({
-      id: asset.id,
-      role: asset.role,
-      mediaAssetId: asset.mediaAssetId,
+      id: asset.id, role: asset.role, mediaAssetId: asset.mediaAssetId,
     })),
   };
-
-  return isValidOrganisationPublicConfiguration(candidate) ? candidate : null;
+  if (!isValidOrganisationPublicConfiguration(candidate)) return null;
+  const { updatedAt: _updatedAt, ...snapshot } = candidate;
+  return snapshot;
 }
 
+function isNullableId(value: unknown): value is string | null {
+  return value === null || isNonEmpty(value);
+}
 function isNonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
-
 function isValidDate(value: unknown): value is Date {
   return value instanceof Date && !Number.isNaN(value.getTime());
 }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
