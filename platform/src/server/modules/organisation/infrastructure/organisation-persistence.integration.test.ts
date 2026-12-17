@@ -1,0 +1,324 @@
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+import { connectAppDatabase } from "../../../db/connection";
+import type {
+  OrganisationConfigurationRevision,
+  OrganisationProfileRevision,
+} from "../domain/organisation";
+import { createOrganisationPersistence } from "./organisation-persistence";
+
+const connectionString = process.env.PLATFORM_TEST_DATABASE_URL;
+const databaseDescribe = connectionString ? describe : describe.skip;
+
+databaseDescribe("Organisation PostgreSQL persistence", () => {
+  let setupClient: Client;
+  let appConnection: Awaited<ReturnType<typeof connectAppDatabase>> | null = null;
+  let organisationId = "";
+  let adminId = "";
+
+  const actorUserId = () => `integration-${randomUUID()}`;
+  const timestamp = () => new Date("2026-12-17T10:00:00.000Z");
+
+  function repositories() {
+    if (!appConnection) {
+      throw new Error("The PostgreSQL test connection has not been initialised.");
+    }
+    return createOrganisationPersistence(appConnection.db);
+  }
+
+  async function countRows(table: string, where: string, value: string) {
+    const result = await setupClient.query(
+      `SELECT count(*)::int AS count FROM ${table} WHERE ${where} = $1`,
+      [value],
+    );
+    return result.rows[0]?.count as number;
+  }
+
+  function profileSnapshot(
+    slug = "tgg-hub",
+  ): OrganisationProfileRevision["snapshot"] {
+    return {
+      name: "TGG HUB",
+      slug,
+      tagline: "Independent by design. Connected by purpose.",
+      summary: "An independent interconnected digital ecosystem.",
+      description: "A global-first portfolio of independent products and services.",
+      aboutContent: "The Organisation profile draft used by the integration suite.",
+    };
+  }
+
+  function configurationSnapshot(
+    contentRecordIds: readonly string[] = [],
+  ): OrganisationConfigurationRevision["snapshot"] {
+    return {
+      organisationId,
+      homepageSections: [
+        {
+          key: "featured-work",
+          title: "Featured work",
+          visible: true,
+          position: 0,
+          contentRecordIds,
+        },
+      ],
+      navigationItems: [
+        {
+          id: "portfolio",
+          label: "Portfolio",
+          href: "/portfolio",
+          visible: true,
+          position: 0,
+        },
+      ],
+      footerLinks: [
+        {
+          id: "resources",
+          group: "company",
+          label: "Resources",
+          href: "/resources",
+          visible: true,
+          position: 0,
+        },
+      ],
+      officialChannels: [
+        {
+          id: "github",
+          label: "GitHub",
+          href: "https://github.com/JJTGG",
+        },
+      ],
+      brandAssets: [],
+    };
+  }
+
+  beforeAll(async () => {
+    if (!connectionString) return;
+    setupClient = new Client({ connectionString });
+    await setupClient.connect();
+  });
+
+  beforeEach(async () => {
+    await setupClient.query(
+      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user" CASCADE',
+    );
+
+    const authUserId = actorUserId();
+    organisationId = randomUUID();
+    adminId = randomUUID();
+
+    await setupClient.query(
+      'INSERT INTO auth."user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)',
+      [authUserId, "Integration Administrator", `${authUserId}@example.test`],
+    );
+    await setupClient.query(
+      "INSERT INTO app.admin_profiles (id, auth_user_id, display_name, status) VALUES ($1, $2, $3, 'active')",
+      [adminId, authUserId, "Integration Administrator"],
+    );
+    await setupClient.query(
+      "INSERT INTO app.organisations (id, organisation_key) VALUES ($1, 'tgg-hub')",
+      [organisationId],
+    );
+    await setupClient.query(
+      "INSERT INTO app.organisation_profiles (organisation_id, version) VALUES ($1, 1)",
+      [organisationId],
+    );
+    await setupClient.query(
+      "INSERT INTO app.organisation_site_settings (organisation_id, version) VALUES ($1, 1)",
+      [organisationId],
+    );
+
+    appConnection = await connectAppDatabase({ connectionString });
+  });
+
+  afterEach(async () => {
+    await appConnection?.close();
+    appConnection = null;
+  });
+
+  afterAll(async () => {
+    await setupClient?.end();
+  });
+
+  it("saves a profile draft without changing the published pointer and records audit/outbox events", async () => {
+    const { profileRepository, publicReadRepository } = repositories();
+    const result = await profileRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: profileSnapshot(),
+      actorId: adminId,
+      createdAt: timestamp(),
+    });
+
+    expect(result.status).toBe("saved");
+    if (result.status !== "saved") return;
+
+    expect(result.aggregate).toMatchObject({
+      organisationId,
+      version: 2,
+      draftRevisionId: result.revision.id,
+      publishedRevisionId: null,
+    });
+    expect(await publicReadRepository.getPublishedProfile()).toBeNull();
+    expect(await countRows("app.audit_events", "actor_admin_id", adminId)).toBe(1);
+    expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(1);
+  });
+
+  it("rejects a stale profile write without creating a second revision or side effect", async () => {
+    const { profileRepository } = repositories();
+    const first = await profileRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: profileSnapshot(),
+      actorId: adminId,
+      createdAt: timestamp(),
+    });
+    expect(first.status).toBe("saved");
+
+    const stale = await profileRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: profileSnapshot("tgg-hub-updated"),
+      actorId: adminId,
+      createdAt: timestamp(),
+    });
+
+    expect(stale.status).toBe("conflict");
+    expect(await countRows("app.organisation_profile_revisions", "organisation_id", organisationId)).toBe(1);
+    expect(await countRows("app.audit_events", "actor_admin_id", adminId)).toBe(1);
+    expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(1);
+  });
+
+  it("publishes only the current profile draft and serves that published revision", async () => {
+    const { profileRepository, publicReadRepository } = repositories();
+    const saved = await profileRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: profileSnapshot(),
+      actorId: adminId,
+      createdAt: timestamp(),
+    });
+    expect(saved.status).toBe("saved");
+    if (saved.status !== "saved") return;
+
+    const outcome = await profileRepository.publishRevision({
+      organisationId,
+      revisionId: saved.revision.id,
+      expectedVersion: 2,
+      actorId: adminId,
+    });
+
+    expect(outcome).toBe("published");
+    const aggregate = await profileRepository.getAggregate();
+    expect(aggregate).toMatchObject({
+      version: 3,
+      draftRevisionId: null,
+      publishedRevisionId: saved.revision.id,
+    });
+    expect(await publicReadRepository.getPublishedProfile()).toMatchObject({
+      id: organisationId,
+      slug: "tgg-hub",
+      name: "TGG HUB",
+    });
+    expect(await countRows("app.audit_events", "actor_admin_id", adminId)).toBe(2);
+    expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(2);
+  });
+
+  it("rolls back an invalid configuration revision when a content reference violates a foreign key", async () => {
+    const { configurationRepository } = repositories();
+
+    await expect(configurationRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: configurationSnapshot(["missing-content-record"]),
+      actorId: adminId,
+      createdAt: timestamp(),
+    })).rejects.toThrow();
+
+    expect(await configurationRepository.getAggregate(organisationId)).toMatchObject({
+      version: 1,
+      draftRevisionId: null,
+      publishedRevisionId: null,
+    });
+    expect(await countRows("app.organisation_site_configuration_revisions", "organisation_id", organisationId)).toBe(0);
+    expect(await countRows("app.audit_events", "actor_admin_id", adminId)).toBe(0);
+    expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(0);
+  });
+
+  it("persists and publishes a complete relational site-configuration revision", async () => {
+    const contentRecordId = `portfolio:${randomUUID()}`;
+    await setupClient.query(
+      "INSERT INTO app.content_records (id, content_type, source_record_id, created_by_admin_id) VALUES ($1, 'portfolio_item', $2, $3)",
+      [contentRecordId, randomUUID(), adminId],
+    );
+
+    const { configurationRepository, publicReadRepository } = repositories();
+    const saved = await configurationRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: configurationSnapshot([contentRecordId]),
+      actorId: adminId,
+      createdAt: timestamp(),
+    });
+
+    expect(saved.status).toBe("saved");
+    if (saved.status !== "saved") return;
+
+    expect(saved.aggregate).toMatchObject({
+      organisationId,
+      version: 2,
+      draftRevisionId: saved.revision.id,
+      publishedRevisionId: null,
+    });
+
+    const revision = await configurationRepository.getRevision(saved.revision.id);
+    expect(revision).toMatchObject({
+      id: saved.revision.id,
+      snapshot: {
+        homepageSections: [
+          {
+            key: "featured-work",
+            contentRecordIds: [contentRecordId],
+          },
+        ],
+        navigationItems: [{ id: "portfolio", href: "/portfolio" }],
+        footerLinks: [{ id: "resources", group: "company" }],
+        officialChannels: [{ id: "github" }],
+        brandAssets: [],
+      },
+    });
+
+    const outcome = await configurationRepository.publishRevision({
+      organisationId,
+      revisionId: saved.revision.id,
+      expectedVersion: 2,
+      actorId: adminId,
+    });
+    expect(outcome).toBe("published");
+
+    const published = await publicReadRepository.getPublishedConfiguration(organisationId);
+    expect(published).toMatchObject({
+      organisationId,
+      homepageSections: [
+        {
+          key: "featured-work",
+          contentRecordIds: [contentRecordId],
+        },
+      ],
+      navigationItems: [{ id: "portfolio" }],
+      footerLinks: [{ id: "resources" }],
+      officialChannels: [{ id: "github" }],
+      brandAssets: [],
+    });
+    expect(await countRows("app.audit_events", "actor_admin_id", adminId)).toBe(2);
+    expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(2);
+  });
+});
