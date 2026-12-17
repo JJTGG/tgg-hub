@@ -21,7 +21,7 @@ export function PublicSectionPage({
     <>
       <SkipToContent />
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
-        <PublicSiteHeader activePath={activePath } />
+        <PublicSiteHeader activePath={activePath} />
         <main id="main-content" className="min-h-screen">
 
         <section className="py-16 sm:py-24">
