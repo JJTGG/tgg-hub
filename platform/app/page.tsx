@@ -1,4 +1,4 @@
-import { PublicNavigation } from "../src/components/public-site-navigation";
+import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "../src/components/public-site-chrome";
 
 const platformAreas = [
   {
@@ -59,32 +59,10 @@ const principles = [
 export default function PlatformHome() {
   return (
     <>
-      <a
-        href="#main-content"
-        className="sr-only z-50 rounded-md bg-blue-700 px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-      >
-        Skip to main content
-      </a>
+      <SkipToContent />
       <main id="main-content" className="min-h-screen overflow-hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 py-6 md:min-h-24">
-          <a href="#top" aria-label="TGG HUB home" className="block w-40 shrink-0 sm:w-52">
-            <img
-              src="/brand/tgg-hub-lockup-light.svg"
-              alt="TGG HUB — Independent by design. Connected by purpose."
-              className="h-auto w-full"
-              width="1200"
-              height="360"
-            />
-          </a>
-          <div className="order-3 w-full md:order-none md:w-auto">
-            <PublicNavigation activePath="/" includePrinciples />
-          </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
-            <span className="size-1.5 rounded-full bg-blue-600" />
-            In development
-          </span>
-        </header>
+        <PublicSiteHeader activePath={"/" } includePrinciples />
 
         <section id="top" className="relative grid gap-12 py-20 sm:py-28 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="pointer-events-none absolute -right-40 -top-20 -z-10 size-[34rem] rounded-full bg-blue-100/60 blur-3xl" />
@@ -204,19 +182,7 @@ export default function PlatformHome() {
           </div>
         </section>
 
-        <footer className="flex flex-col gap-6 border-t border-slate-200 py-8 sm:flex-row sm:items-center sm:justify-between">
-          <img
-            src="/brand/tgg-hub-lockup-light.svg"
-            alt="TGG HUB"
-            className="h-auto w-36"
-            width="1200"
-            height="360"
-          />
-          <p className="max-w-md text-xs leading-6 text-slate-500 sm:text-right">
-            Independent products. Shared purpose. No forced lock-in.
-            <span className="block">Platform preview · Development environment</span>
-          </p>
-        </footer>
+        <PublicSiteFooter />
       </div>
       </main>
     </>
