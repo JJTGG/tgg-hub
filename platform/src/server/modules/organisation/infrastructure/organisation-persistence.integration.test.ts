@@ -21,6 +21,9 @@ import type {
   OrganisationProfileRevision,
 } from "../domain/organisation";
 import { createOrganisationPersistence } from "./organisation-persistence";
+import { createOrganisationAuthorizer } from "../../../auth/organisation-authorization";
+import { updateOrganisationProfile } from "../application/update-organisation-profile";
+import { publishOrganisationProfile } from "../application/publish-organisation-profile";
 
 const connectionString = process.env.PLATFORM_TEST_DATABASE_URL;
 const databaseDescribe = connectionString ? describe : describe.skip;
@@ -451,4 +454,68 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     });
   });
 
+
+  it("enforces Organisation roles through the database-backed authorizer and application use cases", async () => {
+    await setupDatabase().query(
+      "INSERT INTO app.admin_role_assignments (admin_profile_id, module_key, role, assigned_by_admin_id) VALUES ($1, 'organisation', 'owner', $1)",
+      [adminId],
+    );
+
+    const { profileRepository, publicReadRepository } = repositories();
+    const authorizer = createOrganisationAuthorizer(appConnection!.db);
+
+    const saved = await updateOrganisationProfile(
+      {
+        actorId: adminId,
+        expectedVersion: 1,
+        changes: profileSnapshot(),
+      },
+      { authorizer, repository: profileRepository },
+    );
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+
+    const published = await publishOrganisationProfile(
+      {
+        actorId: adminId,
+        revisionId: saved.revision.id,
+        expectedVersion: saved.aggregate.version,
+      },
+      { authorizer, repository: profileRepository },
+    );
+    expect(published.ok).toBe(true);
+    expect(await publicReadRepository.getPublishedProfile()).toMatchObject({
+      id: organisationId,
+      name: "TGG HUB",
+      slug: "tgg-hub",
+    });
+
+    const editorUserId = actorUserId();
+    const editorId = randomUUID();
+    await setupDatabase().query(
+      'INSERT INTO auth."user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)',
+      [editorUserId, "Integration Editor", `${editorUserId}@example.test`],
+    );
+    await setupDatabase().query(
+      "INSERT INTO app.admin_profiles (id, auth_user_id, display_name, status) VALUES ($1, $2, $3, 'active')",
+      [editorId, editorUserId, "Integration Editor"],
+    );
+    await setupDatabase().query(
+      "INSERT INTO app.admin_role_assignments (admin_profile_id, module_key, role, assigned_by_admin_id) VALUES ($1, 'organisation', 'editor', $2)",
+      [editorId, adminId],
+    );
+
+    const editorPublish = await publishOrganisationProfile(
+      {
+        actorId: editorId,
+        revisionId: saved.revision.id,
+        expectedVersion: saved.aggregate.version,
+      },
+      { authorizer, repository: profileRepository },
+    );
+    expect(editorPublish).toEqual({
+      ok: false,
+      reason: "not_authorized",
+    });
+  });
 });
