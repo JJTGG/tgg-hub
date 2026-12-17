@@ -50,6 +50,27 @@ describe("Portfolio item identity", () => {
     ).toBe(true);
   });
 
+  it("rejects invalid publication states", () => {
+    expect(
+      isValidPortfolioItemIdentity({
+        ...validProduct,
+        publication: {
+          status: "published",
+          publishedRevisionId: null,
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isValidPortfolioItemIdentity({
+        ...validProduct,
+        publication: {
+          status: "pending",
+          publishedRevisionId: null,
+        } as unknown as PortfolioItemIdentity["publication"],
+      }),
+    ).toBe(false);
+  });
+
   it("rejects missing identity fields and invalid timestamps", () => {
     expect(
       isValidPortfolioItemIdentity({ ...validProduct, slug: "  " }),
