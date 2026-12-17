@@ -90,6 +90,9 @@ jobs:
       - name: TypeScript check
         run: pnpm run typecheck
 
+      - name: Unit tests
+        run: pnpm run test
+
       - name: vinext compatibility check
         run: pnpm run check
 
