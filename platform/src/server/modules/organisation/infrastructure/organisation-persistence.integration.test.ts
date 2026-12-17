@@ -464,6 +464,13 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     const { profileRepository, publicReadRepository } = repositories();
     const authorizer = createOrganisationAuthorizer(appConnection!.db);
 
+    const grants = await setupDatabase().query(
+      "SELECT admin_profile_id, module_key, role, revoked_at FROM app.admin_role_assignments WHERE admin_profile_id = $1",
+      [adminId],
+    );
+    expect(grants.rows).toHaveLength(1);
+    expect(await authorizer.canManageOrganisation(adminId)).toBe(true);
+
     const saved = await updateOrganisationProfile(
       {
         actorId: adminId,
@@ -472,7 +479,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       },
       { authorizer, repository: profileRepository },
     );
-    expect(saved.ok).toBe(true);
+    expect(saved).toMatchObject({ ok: true });
     if (!saved.ok) return;
 
     const published = await publishOrganisationProfile(
