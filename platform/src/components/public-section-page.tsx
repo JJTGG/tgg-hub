@@ -1,4 +1,4 @@
-type SectionLink = { href: string; label: string };
+import { getPublicNavigation } from "./public-navigation";
 
 type PublicSectionPageProps = {
   eyebrow: string;
@@ -8,14 +8,6 @@ type PublicSectionPageProps = {
   boundary: string;
 };
 
-const navigation: SectionLink[] = [
-  { href: "/", label: "Overview" },
-  { href: "/portfolio", label: "Portfolio" },
-  { href: "/services", label: "Services" },
-  { href: "/partnerships", label: "Partnerships" },
-  { href: "/resources", label: "Resources" },
-];
-
 export function PublicSectionPage({
   eyebrow,
   title,
@@ -23,7 +15,7 @@ export function PublicSectionPage({
   scope,
   boundary,
 }: PublicSectionPageProps) {
-  const activeHref = "/" + eyebrow.toLowerCase();
+  const navigation = getPublicNavigation("/" + eyebrow.toLowerCase());
 
   return (
     <>
@@ -50,9 +42,9 @@ export function PublicSectionPage({
               <a
                 key={item.href}
                 href={item.href}
-                aria-current={item.href === activeHref ? "page" : undefined}
+                aria-current={item.isCurrent ? "page" : undefined}
                 className={
-                  item.href === activeHref
+                  item.isCurrent
                     ? "font-semibold text-blue-700"
                     : "transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
                 }
