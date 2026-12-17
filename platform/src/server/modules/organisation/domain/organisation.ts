@@ -248,3 +248,47 @@ function isValidDate(value: unknown): value is Date {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+
+/** Immutable snapshot produced by one Organisation Profile save. */
+export interface OrganisationProfileRevision {
+  readonly id: string;
+  readonly organisationId: string;
+  readonly version: number;
+  readonly snapshot: Omit<OrganisationProfile, "id" | "createdAt" | "updatedAt">;
+  readonly createdAt: Date;
+  readonly createdByAdminId: string;
+}
+
+/** Aggregate pointers are independent from the immutable revision contents. */
+export interface OrganisationProfileAggregate {
+  readonly organisationId: string;
+  readonly version: number;
+  readonly draftRevisionId: string | null;
+  readonly publishedRevisionId: string | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+/** Immutable composite snapshot for all public-site presentation settings. */
+export interface OrganisationConfigurationRevision {
+  readonly id: string;
+  readonly organisationId: string;
+  readonly version: number;
+  readonly snapshot: Omit<OrganisationPublicConfiguration, "updatedAt">;
+  readonly createdAt: Date;
+  readonly createdByAdminId: string;
+}
+
+export interface OrganisationConfigurationAggregate {
+  readonly organisationId: string;
+  readonly version: number;
+  readonly draftRevisionId: string | null;
+  readonly publishedRevisionId: string | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export function isValidAggregateVersion(value: unknown): value is number {
+  return Number.isSafeInteger(value) && typeof value === "number" && value > 0;
+}
