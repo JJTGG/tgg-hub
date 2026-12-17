@@ -10,7 +10,7 @@ const revision = {
 function setup() {
   return {
     authorizer: { canPreviewOrganisation: vi.fn().mockResolvedValue(true) },
-    repository: { getAggregate: vi.fn().mockResolvedValue(aggregate), getRevision: vi.fn().mockResolvedValue(revision) },
+    repository: { getAggregate: vi.fn().mockResolvedValue(aggregate), getRevision: vi.fn().mockResolvedValue(revision), recordPreview: vi.fn().mockResolvedValue(undefined) },
   };
 }
 describe("getOrganisationProfilePreview", () => {
@@ -19,6 +19,7 @@ describe("getOrganisationProfilePreview", () => {
     await expect(getOrganisationProfilePreview({ actorId: "editor-1" }, dependencies))
       .resolves.toEqual({ ok: true, revision });
     expect(dependencies.repository.getRevision).toHaveBeenCalledWith("draft-2");
+    expect(dependencies.repository.recordPreview).toHaveBeenCalledWith(expect.objectContaining({ actorId: "editor-1", organisationId: "org-1", revisionId: "draft-2" }));
   });
   it("denies unauthorized preview before reading draft data", async () => {
     const dependencies = setup();
@@ -27,6 +28,7 @@ describe("getOrganisationProfilePreview", () => {
       .resolves.toEqual({ ok: false, reason: "not_authorized" });
     expect(dependencies.repository.getAggregate).not.toHaveBeenCalled();
     expect(dependencies.repository.getRevision).not.toHaveBeenCalled();
+    expect(dependencies.repository.recordPreview).not.toHaveBeenCalled();
   });
   it("rejects revisions from another organisation", async () => {
     const dependencies = setup();
