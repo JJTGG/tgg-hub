@@ -151,9 +151,9 @@ export const mediaAssets = app.table("media_assets", {
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  uniqueIndex("media_assets_object_key_uidx").on(table.objectKey),
-  check("media_assets_storage_provider_check", sql`${table.storageProvider} = 'cloudflare_r2'`),
-  check("media_assets_media_type_check", sql`${table.mediaType} in ('image', 'video', 'document', 'audio')`),
+  uniqueIndex("media_assets_storage_object_uidx").on(table.storageProvider, table.objectKey),
+  check("media_assets_storage_provider_check", sql`length(trim(${table.storageProvider})) > 0`),
+  check("media_assets_media_type_check", sql`length(trim(${table.mediaType})) > 0`),
   check("media_assets_byte_size_check", sql`${table.byteSize} >= 0`),
   check("media_assets_status_check", sql`${table.status} in ('active', 'archived')`),
 ]);
