@@ -3,7 +3,6 @@ import { connectAuthDatabase } from "@/src/server/db/connection";
 import { createAdminAuth } from "@/src/server/auth/admin-auth";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 async function handleAuthRequest(request: Request): Promise<Response> {
   if (
