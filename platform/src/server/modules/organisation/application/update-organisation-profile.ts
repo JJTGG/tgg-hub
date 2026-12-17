@@ -1,6 +1,9 @@
 import {
+  isValidAggregateVersion,
   isValidOrganisationProfile,
   type OrganisationProfile,
+  type OrganisationProfileAggregate,
+  type OrganisationProfileRevision,
 } from "../domain/organisation";
 
 export type EditableOrganisationProfile = Pick<
@@ -10,7 +13,7 @@ export type EditableOrganisationProfile = Pick<
 
 export interface UpdateOrganisationProfileCommand {
   readonly actorId: string;
-  readonly expectedUpdatedAt: Date;
+  readonly expectedVersion: number;
   readonly changes: EditableOrganisationProfile;
 }
 
@@ -19,25 +22,28 @@ export interface OrganisationProfileWriteAuthorizer {
 }
 
 export interface OrganisationProfileWriteRepository {
-  getProfile(): Promise<unknown>;
+  getAggregate(): Promise<unknown>;
   /**
-   * Implementations must atomically update the current profile, append an
-   * immutable profile revision, record a bounded audit event and enqueue
-   * any required post-commit work. No external service call belongs here.
+   * Atomically appends an immutable profile revision, advances only the
+   * draft pointer, increments the aggregate version and writes a bounded
+   * audit event. It must never advance the published pointer or invalidate
+   * public caches during a draft save.
    */
-  updateProfile(input: {
-    readonly profile: OrganisationProfile;
-    readonly expectedUpdatedAt: Date;
+  saveDraft(input: {
+    readonly organisationId: string;
+    readonly expectedVersion: number;
+    readonly snapshot: EditableOrganisationProfile;
     readonly actorId: string;
-  }): Promise<"updated" | "not_found" | "conflict">;
+    readonly createdAt: Date;
+  }): Promise<
+    | { readonly status: "saved"; readonly revision: OrganisationProfileRevision; readonly aggregate: OrganisationProfileAggregate }
+    | { readonly status: "not_found" | "conflict" }
+  >;
 }
 
 export type UpdateOrganisationProfileResult =
-  | { readonly ok: true; readonly profile: OrganisationProfile }
-  | {
-      readonly ok: false;
-      readonly reason: "not_authorized" | "invalid_input" | "not_found" | "conflict";
-    };
+  | { readonly ok: true; readonly revision: OrganisationProfileRevision; readonly aggregate: OrganisationProfileAggregate }
+  | { readonly ok: false; readonly reason: "not_authorized" | "invalid_input" | "not_found" | "conflict" };
 
 export async function updateOrganisationProfile(
   command: UpdateOrganisationProfileCommand,
@@ -49,7 +55,7 @@ export async function updateOrganisationProfile(
 ): Promise<UpdateOrganisationProfileResult> {
   if (
     !isNonEmpty(command.actorId) ||
-    !isValidDate(command.expectedUpdatedAt) ||
+    !isValidAggregateVersion(command.expectedVersion) ||
     !isValidEditableProfileChanges(command.changes)
   ) {
     return { ok: false, reason: "invalid_input" };
@@ -59,78 +65,76 @@ export async function updateOrganisationProfile(
     return { ok: false, reason: "not_authorized" };
   }
 
-  const currentValue = await dependencies.repository.getProfile();
-
-  if (!isValidOrganisationProfile(currentValue)) {
+  const aggregateValue = await dependencies.repository.getAggregate();
+  if (!isValidProfileAggregate(aggregateValue)) {
     return { ok: false, reason: "not_found" };
   }
-
-  if (currentValue.updatedAt.getTime() !== command.expectedUpdatedAt.getTime()) {
+  if (aggregateValue.version !== command.expectedVersion) {
     return { ok: false, reason: "conflict" };
   }
 
-  const updatedAt = (dependencies.now ?? (() => new Date()))();
-  if (!isValidDate(updatedAt)) {
+  const createdAt = (dependencies.now ?? (() => new Date()))();
+  if (!isValidDate(createdAt)) {
     return { ok: false, reason: "invalid_input" };
   }
 
-  // Explicit field assignment prevents mass assignment of immutable identity
-  // fields or unexpected properties supplied by an untrusted request.
-  const nextProfile: OrganisationProfile = {
-    id: currentValue.id,
-    name: command.changes.name,
-    slug: command.changes.slug,
-    tagline: command.changes.tagline,
-    summary: command.changes.summary,
-    description: command.changes.description,
-    aboutContent: command.changes.aboutContent,
-    createdAt: currentValue.createdAt,
-    updatedAt,
-  };
-
-  if (!isValidOrganisationProfile(nextProfile)) {
-    return { ok: false, reason: "invalid_input" };
-  }
-
-  const outcome = await dependencies.repository.updateProfile({
-    profile: nextProfile,
-    expectedUpdatedAt: command.expectedUpdatedAt,
+  const outcome = await dependencies.repository.saveDraft({
+    organisationId: aggregateValue.organisationId,
+    expectedVersion: command.expectedVersion,
+    snapshot: projectEditableProfile(command.changes),
     actorId: command.actorId,
+    createdAt,
   });
 
-  if (outcome !== "updated") {
-    return { ok: false, reason: outcome };
+  if (outcome.status !== "saved") {
+    return { ok: false, reason: outcome.status };
   }
-
-  return { ok: true, profile: nextProfile };
+  return { ok: true, revision: outcome.revision, aggregate: outcome.aggregate };
 }
 
-function isValidEditableProfileChanges(
-  value: unknown,
-): value is EditableOrganisationProfile {
-  if (!isRecord(value)) {
-    return false;
-  }
+function isValidProfileAggregate(value: unknown): value is OrganisationProfileAggregate {
+  return isRecord(value) &&
+    isNonEmpty(value.organisationId) &&
+    isValidAggregateVersion(value.version) &&
+    isNullableId(value.draftRevisionId) &&
+    isNullableId(value.publishedRevisionId) &&
+    isValidDate(value.createdAt) &&
+    isValidDate(value.updatedAt);
+}
 
-  return (
-    isNonEmpty(value.name) &&
-    isNonEmpty(value.slug) &&
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.slug) &&
+function projectEditableProfile(value: EditableOrganisationProfile): EditableOrganisationProfile {
+  return {
+    name: value.name,
+    slug: value.slug,
+    tagline: value.tagline,
+    summary: value.summary,
+    description: value.description,
+    aboutContent: value.aboutContent,
+  };
+}
+
+function isValidEditableProfileChanges(value: unknown): value is EditableOrganisationProfile {
+  if (!isRecord(value)) return false;
+  return isNonEmpty(value.name) &&
+    isValidSlug(value.slug) &&
     isNonEmpty(value.tagline) &&
     isNonEmpty(value.summary) &&
     isNonEmpty(value.description) &&
-    isNonEmpty(value.aboutContent)
-  );
+    isNonEmpty(value.aboutContent);
 }
 
+function isValidSlug(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+function isNullableId(value: unknown): value is string | null {
+  return value === null || isNonEmpty(value);
+}
 function isNonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
-
 function isValidDate(value: unknown): value is Date {
   return value instanceof Date && !Number.isNaN(value.getTime());
 }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
