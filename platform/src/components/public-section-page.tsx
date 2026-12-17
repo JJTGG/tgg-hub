@@ -1,4 +1,4 @@
-import { PublicNavigation } from "./public-navigation";
+import { PublicNavigation } from "./public-site-navigation";
 
 type PublicSectionPageProps = {
   eyebrow: string;
