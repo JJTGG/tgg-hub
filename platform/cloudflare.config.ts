@@ -5,6 +5,7 @@ export default defineConfig({
     name: "tgg-hub-platform",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-17",
+    compatibilityFlags: ["nodejs_compat"],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
