@@ -1,15 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
-<title id="title">TGG HUB mark</title>
-<desc id="desc">Open architectural TGG monogram in white and cobalt blue on a graphite background.</desc>
-<rect width="256" height="256" rx="52" fill="#0B0F14"/>
-<g transform="translate(-70 -61) scale(1.05)" fill="none" stroke="#F8FAFC" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter">
-  <path d="M76 25 H168 L227 84 V153 L181 199"/>
-  <path d="M151 232 H28 V73"/>
-</g>
-<path d="M28 73 L76 25" transform="translate(-70 -61) scale(1.05)" fill="none" stroke="#176BCE" stroke-width="9" stroke-linecap="butt"/>
-<g transform="translate(-70 -61) scale(1.05)" fill="none" stroke="#F8FAFC" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M73 88 H141 M109 88 V117" stroke-linecap="square"/>
-  <path d="M120 117 H109 C93 117 83 128 83 144 C83 161 95 174 111 174 C128 174 139 161 139 144 V141 H120"/>
-  <path d="M189 117 H178 C162 117 152 128 152 144 C152 161 164 174 180 174 C197 174 208 161 208 144 V141 H189"/>
-</g>
+<title id="title">TGG HUB app mark</title>
+<desc id="desc">Angular interlocking TGG emblem in cobalt and white on graphite.</desc>
+<rect width="256" height="256" rx="54" fill="#0D1117"/>
+<path fill="#176BCE" d="M24 82 128 18l104 64v34l-104-64L58 96v20H24z"/>
+<path fill="#F8FAFC" d="M24 112h34v91l70 43 56-35 25 25-81 50-104-64z"/>
+<path fill="#F8FAFC" d="M84 93h45v33h-45z"/>
+<path fill="#F8FAFC" d="M84 126h34v42c0 12 8 20 20 20h20v-27h-20v-33h53v93h-53c-31 0-54-22-54-53z"/>
+<path fill="#176BCE" d="M148 111h55l29 29v49l-33 31-25-25 24-22v-21l-14-14h-36z"/>
 </svg>
