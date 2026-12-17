@@ -25,16 +25,13 @@ const changes = {
   aboutContent: "Updated About content.",
 };
 
-function setup(
-  outcome: "updated" | "not_found" | "conflict" = "updated",
-) {
+function setup(outcome: "updated" | "not_found" | "conflict" = "updated") {
   const repository: OrganisationProfileWriteRepository = {
     getProfile: vi.fn().mockResolvedValue(currentProfile),
     updateProfile: vi.fn().mockResolvedValue(outcome),
   };
   const authorizer = { canManageOrganisation: vi.fn().mockResolvedValue(true) };
   const now = () => new Date("2026-01-03T00:00:00.000Z");
-
   return { repository, authorizer, now };
 }
 
@@ -42,21 +39,13 @@ describe("updateOrganisationProfile", () => {
   it("updates editable fields while preserving identity and creation time", async () => {
     const dependencies = setup();
     const result = await updateOrganisationProfile(
-      {
-        actorId: "admin-1",
-        expectedUpdatedAt: currentProfile.updatedAt,
-        changes,
-      },
+      { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
       dependencies,
     );
 
     expect(result).toEqual({
       ok: true,
-      profile: {
-        ...currentProfile,
-        ...changes,
-        updatedAt: dependencies.now(),
-      },
+      profile: { ...currentProfile, ...changes, updatedAt: dependencies.now() },
     });
     expect(dependencies.repository.updateProfile).toHaveBeenCalledWith({
       profile: { ...currentProfile, ...changes, updatedAt: dependencies.now() },
@@ -65,17 +54,35 @@ describe("updateOrganisationProfile", () => {
     });
   });
 
+  it("does not allow request properties to overwrite immutable identity fields", async () => {
+    const dependencies = setup();
+    const forgedChanges = {
+      ...changes,
+      id: "attacker-controlled-id",
+      createdAt: new Date("2030-01-01T00:00:00.000Z"),
+      internalFlag: true,
+    } as typeof changes;
+
+    const result = await updateOrganisationProfile(
+      { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes: forgedChanges },
+      dependencies,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      profile: { ...currentProfile, ...changes, updatedAt: dependencies.now() },
+    });
+  });
+
   it("rejects unauthorised actors before reading or writing", async () => {
     const dependencies = setup();
     dependencies.authorizer.canManageOrganisation.mockResolvedValue(false);
-
     await expect(
       updateOrganisationProfile(
         { actorId: "editor-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "not_authorized" });
-
     expect(dependencies.repository.getProfile).not.toHaveBeenCalled();
     expect(dependencies.repository.updateProfile).not.toHaveBeenCalled();
   });
@@ -92,7 +99,6 @@ describe("updateOrganisationProfile", () => {
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "invalid_input" });
-
     expect(dependencies.repository.updateProfile).not.toHaveBeenCalled();
   });
 
@@ -108,7 +114,6 @@ describe("updateOrganisationProfile", () => {
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "conflict" });
-
     expect(dependencies.repository.updateProfile).not.toHaveBeenCalled();
   });
 
@@ -125,7 +130,6 @@ describe("updateOrganisationProfile", () => {
   it("reports a missing organisation profile", async () => {
     const dependencies = setup();
     dependencies.repository.getProfile = vi.fn().mockResolvedValue(null);
-
     await expect(
       updateOrganisationProfile(
         { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
