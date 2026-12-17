@@ -150,6 +150,18 @@ export function createOrganisationPersistence(database: AppDatabase) {
       `));
     },
 
+    async recordPreview(input: { readonly actorId: string; readonly organisationId: string; readonly revisionId: string; readonly previewedAt: Date }): Promise<void> {
+      await database.execute(sql\`
+        INSERT INTO app.audit_events
+          (actor_admin_id, action_key, target_type, target_id, revision_id, changed_fields, summary, occurred_at)
+        VALUES (
+          \${input.actorId}::uuid, 'organisation.profile.previewed',
+          'organisation_profile', \${input.organisationId}::uuid, \${input.revisionId}::uuid,
+          ARRAY['revisionId']::text[], 'Organisation profile revision previewed', \${input.previewedAt}
+        )
+      \`);
+    },
+
     async getRevision(revisionId: string): Promise<unknown> {
       return first<RevisionRow<OrganisationProfileRevision["snapshot"]>>(
         await database.execute(sql`
@@ -420,6 +432,18 @@ export function createOrganisationPersistence(database: AppDatabase) {
       `));
     },
 
+    async recordPreview(input: { readonly actorId: string; readonly organisationId: string; readonly revisionId: string; readonly previewedAt: Date }): Promise<void> {
+      await database.execute(sql\`
+        INSERT INTO app.audit_events
+          (actor_admin_id, action_key, target_type, target_id, revision_id, changed_fields, summary, occurred_at)
+        VALUES (
+          \${input.actorId}::uuid, 'organisation.site_configuration.previewed',
+          'organisation_site_configuration', \${input.organisationId}::uuid, \${input.revisionId}::uuid,
+          ARRAY['revisionId']::text[], 'Organisation site configuration revision previewed', \${input.previewedAt}
+        )
+      \`);
+    },
+
     async getRevision(revisionId: string): Promise<unknown> {
       const revision = first<Omit<RevisionRow<never>, "snapshot">>(
         await database.execute(sql`
@@ -678,8 +702,14 @@ export function createOrganisationPersistence(database: AppDatabase) {
     },
   };
 
+  const publicReadRepository = {
+    getPublishedProfile: profileRepository.getPublishedProfile,
+    getPublishedConfiguration: configurationRepository.getPublishedConfiguration,
+  };
+
   return {
     profileRepository,
     configurationRepository,
+    publicReadRepository,
   };
 }
