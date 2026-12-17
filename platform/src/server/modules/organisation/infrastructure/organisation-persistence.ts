@@ -38,11 +38,6 @@ interface RevisionRow<T> {
   createdByAdminId: string;
 }
 
-interface OrganisationRow {
-  id: string;
-  createdAt: Date;
-}
-
 const PROFILE_ORGANISATION_KEY = "tgg-hub";
 
 function toProfileAggregate(row: AggregateRow): OrganisationProfileAggregate {
@@ -203,6 +198,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
     },
 
     async saveDraft(input: {
+      readonly organisationId: string;
       readonly expectedVersion: number;
       readonly snapshot: OrganisationProfileRevision["snapshot"];
       readonly actorId: string;
@@ -221,7 +217,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
           WHERE o.organisation_key = ${PROFILE_ORGANISATION_KEY}
           FOR UPDATE
         `));
-        if (!aggregate) return { status: "not_found" as const };
+        if (!aggregate || aggregate.organisationId !== input.organisationId) return { status: "not_found" as const };
         if (aggregate.version !== input.expectedVersion) return { status: "conflict" as const };
 
         const current = aggregate.publishedRevisionId
