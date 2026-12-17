@@ -1,4 +1,4 @@
-import { PublicNavigation } from "../src/components/public-navigation";
+import { PublicNavigation } from "../src/components/public-site-navigation";
 
 const platformAreas = [
   {
