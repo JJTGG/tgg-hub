@@ -36,7 +36,6 @@ The MVP seeds one TGG HUB organisation. The schema does not need a general multi
 `app.organisation_profiles` is the profile aggregate root, one row per organisation:
 
 - `organisation_id`: primary key and FK to `organisations`.
-- `name`, `slug`, `tagline`, `summary`, `description`, `about_content`.
 - `draft_revision_id`: nullable FK to the current working draft revision.
 - `published_revision_id`: nullable FK to the immutable revision currently served publicly.
 - `version`: positive monotonically increasing integer for concurrency, starting at 1.
