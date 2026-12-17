@@ -159,7 +159,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
           'organisation_profile', ${input.organisationId}::uuid, ${input.revisionId}::uuid,
           ARRAY['revisionId']::text[], 'Organisation profile revision previewed', ${input.previewedAt}
         )
-      \`);
+      `);
     },
 
     async getRevision(revisionId: string): Promise<unknown> {
@@ -446,7 +446,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
           'organisation_site_configuration', ${input.organisationId}::uuid, ${input.revisionId}::uuid,
           ARRAY['revisionId']::text[], 'Organisation site configuration revision previewed', ${input.previewedAt}
         )
-      \`);
+      `);
     },
 
     async getRevision(revisionId: string): Promise<unknown> {
