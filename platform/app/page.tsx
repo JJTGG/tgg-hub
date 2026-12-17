@@ -1,6 +1,7 @@
 const platformAreas = [
   {
     number: "01",
+    href: "/portfolio",
     title: "Portfolio",
     description:
       "A clear view of TGG HUB products and projects, with their own identity, lifecycle, attribution, and destinations.",
@@ -8,6 +9,7 @@ const platformAreas = [
   },
   {
     number: "02",
+    href: "/services",
     title: "Services",
     description:
       "A dedicated place to understand the services offered by TGG HUB, independently of the product portfolio.",
@@ -15,6 +17,7 @@ const platformAreas = [
   },
   {
     number: "03",
+    href: "/partnerships",
     title: "Partnerships",
     description:
       "A structured way to discover collaboration opportunities and understand verified partnerships.",
@@ -22,6 +25,7 @@ const platformAreas = [
   },
   {
     number: "04",
+    href: "/resources",
     title: "Resources",
     description:
       "Documentation, publications, and useful material with clear authorship and publication history.",
@@ -65,7 +69,10 @@ export default function PlatformHome() {
             />
           </a>
           <nav aria-label="Main navigation" className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a className="transition-colors hover:text-blue-700" href="#platform-areas">Platform areas</a>
+            <a className="transition-colors hover:text-blue-700" href="/portfolio">Portfolio</a>
+            <a className="transition-colors hover:text-blue-700" href="/services">Services</a>
+            <a className="transition-colors hover:text-blue-700" href="/partnerships">Partnerships</a>
+            <a className="transition-colors hover:text-blue-700" href="/resources">Resources</a>
             <a className="transition-colors hover:text-blue-700" href="#principles">Principles</a>
           </nav>
           <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
@@ -156,7 +163,7 @@ export default function PlatformHome() {
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             {platformAreas.map((area) => (
-              <article key={area.number} className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-200/50 sm:p-8">
+              <a key={area.number} href={area.href} className="group block rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-200/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 sm:p-8">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold tracking-[0.16em] text-blue-700">{area.number}</span>
                   <span className="text-slate-300 transition group-hover:text-blue-700" aria-hidden="true">↗</span>
@@ -164,7 +171,7 @@ export default function PlatformHome() {
                 <h3 className="mt-7 text-xl font-semibold tracking-tight text-slate-950">{area.title}</h3>
                 <p className="mt-3 max-w-lg text-sm leading-7 text-slate-600">{area.description}</p>
                 <p className="mt-6 border-t border-slate-100 pt-4 text-xs font-medium text-slate-500">{area.detail}</p>
-              </article>
+              </a>
             ))}
           </div>
         </section>
