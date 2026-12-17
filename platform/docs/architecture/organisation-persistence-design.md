@@ -17,7 +17,7 @@ This design is reconciled against the approved TGG HUB Platform documents:
 - Audit records identify the actor, action, target, timestamp, request/correlation ID and a bounded change summary.
 - The platform uses one dedicated Neon PostgreSQL database with business data in `app` and Better Auth records isolated in `auth`.
 
-The current application contracts are ports and use cases only. They are not evidence that persistence, authentication or audit storage is already connected.
+The application contracts define the domain and use-case boundaries. Their implemented persistence, authentication and integration-test status is recorded in Section 9; the existence of contracts alone is not evidence of live provider connectivity.
 
 ## 2. Recommended record layout
 
@@ -52,7 +52,7 @@ The MVP seeds one TGG HUB organisation. The schema does not need a general multi
 
 Every save creates a new immutable draft revision and moves `draft_revision_id`; it never overwrites a prior revision. Publishing advances `published_revision_id` to a selected validated revision. Publishing advances the published pointer and clears the current draft pointer in the same transaction. A later save creates a new draft revision. The public reader resolves the profile exclusively through `published_revision_id`. Revision snapshots are validated against a versioned application schema when read; JSONB is not used as a substitute for relational current-state fields.
 
-The initial seed must create the organisation, profile aggregate, and version-1 published revision atomically. It may initialise `draft_revision_id` to null because there is no unpublished change.
+The initial seed creates the organisation identity and profile aggregate at version 1 with null draft and published pointers. It does not create a public profile revision. A profile becomes publicly available only after an administrator saves and explicitly publishes a valid revision.
 
 ### 2.3 Public-site configuration
 
@@ -199,7 +199,7 @@ Organisation Profile and public-site configuration use draft-first, explicit pub
 **Remaining:**
 1. Configure the two Cloudflare Hyperdrive bindings and Worker secrets for the development preview.
 2. Establish a controlled first-Owner provisioning flow; public sign-up remains disabled.
-3. Add integration tests against the connected development database for transaction rollback, foreign-key rejection, stale writes, publication atomicity and audit/outbox atomicity.
+3. Validate live Cloudflare Worker-to-Neon connectivity through the two development Hyperdrive bindings. The ephemeral PostgreSQL CI suite now verifies transaction rollback, foreign-key rejection, stale writes, publication behaviour and audit/outbox atomicity; it does not replace a live Neon/Worker connectivity test.
 4. Connect the public Organisation projection to the public pages/API and build the private administration UI.
 5. Define a global cross-module slug registry and case-folding rule before additional modules expose overlapping routes.
 6. Finalise media storage provider and upload lifecycle; the schema intentionally remains provider-extensible.
@@ -217,7 +217,7 @@ Two separate database roles are provisioned:
 - `tgg_hub_app_runtime`: access to the `app` schema; cannot read `auth`; cannot update/delete audit events or immutable revision records.
 - `tgg_hub_auth_runtime`: access to the `auth` schema; cannot read `app`.
 
-The application and authentication repositories, Better Auth configuration, MFA-gated administrator principal resolver, role-based Organisation authorizer, preview auditing and restore auditing are implemented in the platform branch. The Cloudflare Worker API routes are deployed to the isolated preview and return a configuration-unavailable response until their required bindings and secrets are supplied.
+The application and authentication repositories, Better Auth configuration, MFA-gated administrator principal resolver, role-based Organisation authorizer, preview auditing and restore auditing are implemented in the platform branch. A PostgreSQL 18 integration job now applies the repository migrations to an ephemeral database and exercises five persistence scenarios: draft save and audit/outbox writes, stale-write rejection, explicit publication/public reads, rollback on invalid foreign keys, and complete relational configuration persistence/publication. GitHub Actions run #50032450830 passed the integration job, typecheck, migration consistency, unit tests, vinext compatibility, production build and isolated preview deployment. This validates the repository's PostgreSQL behaviour; it does not yet prove Cloudflare Worker-to-Neon connectivity or the deployed Better Auth flow. A UUID-array query defect discovered by this suite was fixed by binding the section IDs as individual UUID parameters.
 
 **Outstanding infrastructure handoff:** Cloudflare Hyperdrive configurations must be created for the two Neon runtime roles. The database credentials cannot be transferred through the current connected-tool credential boundary. Configure the two Hyperdrive resources in Cloudflare Dashboard, then provide their configuration IDs so the Worker bindings can be added. Set `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` as Worker secrets. No database password or authentication secret should be pasted into GitHub or this document.
 
