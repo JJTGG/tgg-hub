@@ -58,9 +58,50 @@ jobs:
             git -C "$GITHUB_WORKSPACE" push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
-  validate:
+
+  generate-migrations:
     needs: generate-lockfile
-    if: always() && (needs.generate-lockfile.result == 'success' || needs.generate-lockfile.result == 'skipped')
+    if: github.event_name == 'push' && needs.generate-lockfile.result == 'success'
+    name: Generate and commit Drizzle migrations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - name: Check out latest branch
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate schema migrations
+        run: pnpm run db:generate
+
+      - name: Commit generated migrations
+        run: |
+          git -C "$GITHUB_WORKSPACE" add platform/drizzle
+          if ! git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
+            git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
+            git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$GITHUB_WORKSPACE" commit -m "chore(platform): generate Drizzle migrations"
+            git -C "$GITHUB_WORKSPACE" push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+  validate:
+    needs: [generate-lockfile, generate-migrations]
+    if: always() && (needs.generate-lockfile.result == 'success' || needs.generate-lockfile.result == 'skipped') && (needs.generate-migrations.result == 'success' || needs.generate-migrations.result == 'skipped')
     name: Typecheck, compatibility, and build
     runs-on: ubuntu-latest
     permissions:
@@ -89,6 +130,9 @@ jobs:
 
       - name: TypeScript check
         run: pnpm run typecheck
+
+      - name: Drizzle migration consistency check
+        run: pnpm run db:check
 
       - name: Unit tests
         run: pnpm run test
