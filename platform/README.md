@@ -37,7 +37,9 @@ Cloudflare resource provisioning, preview deployment, database connectivity, aut
 
 ## Domain implementation status
 
-The first server-side domain policy is the shared publication eligibility check. It fails closed unless a record is explicitly published and has a non-empty published-revision pointer. Lifecycle remains independent from publication. This is a pure domain rule; no database schema or migration is implied.
+- Publication eligibility fails closed unless a record is explicitly published and has a non-empty published-revision pointer. Lifecycle remains independent from publication.
+- Portfolio lifecycle vocabularies are separate for Products and Projects. Attribution values are represented as a stable domain vocabulary.
+- Physical database schema, migrations, and type-specific detail persistence remain pending reviewed implementation design.
 
 ## Validation
 
