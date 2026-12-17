@@ -11,7 +11,9 @@
     "start": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "vinext check"
+    "check": "vinext check",
+    "deploy": "vinext-cloudflare deploy",
+    "deploy:preview": "vinext-cloudflare previews deploy"
   },
   "dependencies": {
     "@vinext/cloudflare": "^1.5.1",
