@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { AppDatabase } from "../../db/connection";
+import type { AppDatabase } from "../../../db/connection";
 import type {
   OrganisationConfigurationAggregate,
   OrganisationConfigurationRevision,
