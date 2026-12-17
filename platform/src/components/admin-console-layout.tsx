@@ -128,8 +128,11 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
           <a href="/admin" aria-current={pathname === "/admin" ? "page" : undefined} className={pathname === "/admin" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>
             Overview
           </a>
-          <a href="/admin/organisation" aria-current={pathname.startsWith("/admin/organisation") ? "page" : undefined} className={pathname.startsWith("/admin/organisation") ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>
-            Organisation
+          <a href="/admin/organisation" aria-current={pathname === "/admin/organisation" ? "page" : undefined} className={pathname === "/admin/organisation" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>
+            Organisation profile
+          </a>
+          <a href="/admin/organisation/site-configuration" aria-current={pathname === "/admin/organisation/site-configuration" ? "page" : undefined} className={pathname === "/admin/organisation/site-configuration" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>
+            Site configuration
           </a>
         </nav>
         <main className="min-w-0">{children}</main>

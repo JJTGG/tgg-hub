@@ -22,13 +22,17 @@ export default function AdminOverviewPage() {
           <p className="mt-6 text-xs font-semibold text-blue-700">Open profile workspace</p>
         </a>
 
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">Next in sequence</p>
-          <h2 className="mt-5 text-xl font-semibold text-slate-800">Public-site configuration</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Navigation, homepage sections, footer links, official channels and brand asset references will be managed separately from the Organisation profile.
+        <a href="/admin/organisation/site-configuration" className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-300 hover:shadow-lg hover:shadow-slate-200/60">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-[0.15em] text-blue-700">Separate aggregate</span>
+            <span aria-hidden="true" className="text-slate-400 transition group-hover:text-blue-700">↗</span>
+          </div>
+          <h2 className="mt-5 text-xl font-semibold text-slate-950">Public-site configuration</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Manage navigation, homepage sections, footer links and official channels separately from the Organisation profile.
           </p>
-        </div>
+          <p className="mt-6 text-xs font-semibold text-blue-700">Open configuration workspace</p>
+        </a>
       </div>
     </section>
   );
