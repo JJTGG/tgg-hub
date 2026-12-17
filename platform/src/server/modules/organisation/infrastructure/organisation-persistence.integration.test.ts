@@ -28,6 +28,13 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
   const actorUserId = () => `integration-${randomUUID()}`;
   const timestamp = () => new Date("2026-12-17T10:00:00.000Z");
 
+  function getConnectionString(): string {
+    if (!connectionString) {
+      throw new Error("PLATFORM_TEST_DATABASE_URL is required for PostgreSQL integration tests.");
+    }
+    return connectionString;
+  }
+
   function setupDatabase() {
     if (!setupClient) {
       throw new Error("The PostgreSQL test connection has not been initialised.");
@@ -109,7 +116,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   beforeAll(async () => {
     if (!connectionString) return;
-    setupClient = new Client({ connectionString });
+    setupClient = new Client({ connectionString: getConnectionString() });
     await setupClient.connect();
   });
 
@@ -143,7 +150,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       [organisationId],
     );
 
-    appConnection = await connectAppDatabase({ connectionString });
+    appConnection = await connectAppDatabase({ connectionString: getConnectionString() });
   });
 
   afterEach(async () => {
