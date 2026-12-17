@@ -613,4 +613,53 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     )).rejects.toThrow("The first platform Owner has already been provisioned");
   });
 
+
+  it("enforces the app, auth and one-time bootstrap database privilege boundaries", async () => {
+    const result = await setupDatabase().query(`
+      SELECT
+        has_schema_privilege('tgg_hub_app_runtime', 'app', 'USAGE') AS app_schema_usage,
+        has_schema_privilege('tgg_hub_app_runtime', 'auth', 'USAGE') AS app_auth_schema_usage,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_profiles', 'SELECT') AS app_profiles_select,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_profiles', 'INSERT') AS app_profiles_insert,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_profiles', 'UPDATE') AS app_profiles_update,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_profiles', 'DELETE') AS app_profiles_delete,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_role_assignments', 'SELECT') AS app_roles_select,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_role_assignments', 'INSERT') AS app_roles_insert,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_role_assignments', 'UPDATE') AS app_roles_update,
+        has_table_privilege('tgg_hub_app_runtime', 'app.admin_role_assignments', 'DELETE') AS app_roles_delete,
+        has_schema_privilege('tgg_hub_auth_runtime', 'auth', 'USAGE') AS auth_schema_usage,
+        has_schema_privilege('tgg_hub_auth_runtime', 'app', 'USAGE') AS auth_app_schema_usage,
+        has_schema_privilege('tgg_hub_bootstrap_runtime', 'app', 'USAGE') AS bootstrap_app_schema_usage,
+        has_schema_privilege('tgg_hub_bootstrap_runtime', 'auth', 'USAGE') AS bootstrap_auth_schema_usage,
+        has_table_privilege('tgg_hub_bootstrap_runtime', 'app.admin_profiles', 'SELECT') AS bootstrap_profiles_select,
+        has_table_privilege('tgg_hub_bootstrap_runtime', 'app.admin_profiles', 'INSERT') AS bootstrap_profiles_insert,
+        has_table_privilege('tgg_hub_bootstrap_runtime', 'app.admin_role_assignments', 'INSERT') AS bootstrap_roles_insert,
+        has_function_privilege('tgg_hub_app_runtime', 'app.bootstrap_first_owner(text,text)', 'EXECUTE') AS app_can_bootstrap,
+        has_function_privilege('tgg_hub_auth_runtime', 'app.bootstrap_first_owner(text,text)', 'EXECUTE') AS auth_can_bootstrap,
+        has_function_privilege('tgg_hub_bootstrap_runtime', 'app.bootstrap_first_owner(text,text)', 'EXECUTE') AS bootstrap_can_bootstrap
+    `);
+
+    expect(result.rows[0]).toMatchObject({
+      app_schema_usage: true,
+      app_auth_schema_usage: false,
+      app_profiles_select: true,
+      app_profiles_insert: false,
+      app_profiles_update: false,
+      app_profiles_delete: false,
+      app_roles_select: true,
+      app_roles_insert: false,
+      app_roles_update: false,
+      app_roles_delete: false,
+      auth_schema_usage: true,
+      auth_app_schema_usage: false,
+      bootstrap_app_schema_usage: true,
+      bootstrap_auth_schema_usage: false,
+      bootstrap_profiles_select: false,
+      bootstrap_profiles_insert: false,
+      bootstrap_roles_insert: false,
+      app_can_bootstrap: false,
+      auth_can_bootstrap: false,
+      bootstrap_can_bootstrap: true,
+    });
+  });
 });

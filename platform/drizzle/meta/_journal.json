@@ -36,6 +36,13 @@
       "when": 1797525830667,
       "tag": "0004_first_owner_bootstrap",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797526812831,
+      "tag": "0005_enforce_admin_runtime_boundary",
+      "breakpoints": true
     }
   ]
 }

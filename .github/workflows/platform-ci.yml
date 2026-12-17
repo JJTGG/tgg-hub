@@ -187,8 +187,24 @@ jobs:
       - name: Install dependencies from lockfile
         run: pnpm install --frozen-lockfile
 
+      - name: Create isolated database runtime roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE tgg_hub_app_runtime NOLOGIN;
+          CREATE ROLE tgg_hub_auth_runtime NOLOGIN;
+          CREATE ROLE tgg_hub_bootstrap_runtime NOLOGIN;
+          SQL
+
       - name: Apply migrations to ephemeral PostgreSQL
         run: pnpm run db:migrate
+
+      - name: Apply expected non-administrator runtime reads
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          GRANT USAGE ON SCHEMA app TO tgg_hub_app_runtime;
+          GRANT SELECT ON TABLE app.admin_profiles, app.admin_role_assignments TO tgg_hub_app_runtime;
+          GRANT USAGE ON SCHEMA auth TO tgg_hub_auth_runtime;
+          SQL
 
       - name: Run PostgreSQL integration tests
         run: pnpm run test:integration
