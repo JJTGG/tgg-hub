@@ -23,8 +23,17 @@ export function PublicSectionPage({
   scope,
   boundary,
 }: PublicSectionPageProps) {
+  const activeHref = "/" + eyebrow.toLowerCase();
+
   return (
-    <main className="min-h-screen">
+    <>
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-md bg-blue-700 px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to main content
+      </a>
+      <main id="main-content" className="min-h-screen">
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
         <header className="flex flex-col gap-5 border-b border-slate-200/80 py-6 sm:flex-row sm:items-center sm:justify-between">
           <a href="/" aria-label="TGG HUB home" className="block w-40 shrink-0 sm:w-48">
@@ -38,7 +47,16 @@ export function PublicSectionPage({
           </a>
           <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-600">
             {navigation.map((item) => (
-              <a key={item.href} href={item.href} className={item.href === "/" + (eyebrow.toLowerCase()) ? "text-blue-700" : "transition-colors hover:text-blue-700"}>
+              <a
+                key={item.href}
+                href={item.href}
+                aria-current={item.href === activeHref ? "page" : undefined}
+                className={
+                  item.href === activeHref
+                    ? "font-semibold text-blue-700"
+                    : "transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
+                }
+              >
                 {item.label}
               </a>
             ))}
@@ -85,6 +103,7 @@ export function PublicSectionPage({
           </p>
         </footer>
       </div>
-    </main>
+      </main>
+    </> 
   );
 }
