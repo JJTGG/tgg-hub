@@ -1,6 +1,6 @@
 # Organisation Persistence Design
 
-**Status:** Implementation design draft; no database migrations authorised or created  
+**Status:** Approved publication boundary and application-contract design; physical persistence pending  
 **Scope:** Organisation profile, public-site configuration, revision history, concurrency and audit transactions  
 **Target:** `development/platform`
 
@@ -132,14 +132,14 @@ A partial configuration must never become the working draft. The previously publ
 
 ### External work
 
-Do not call email, Gemini, R2 or other external services while a database transaction is open. Outbox consumers perform post-commit work with idempotent delivery. Failure to refresh a cache or derived index must not roll back a committed profile/configuration save. Public delivery must still validate the authoritative current state.
+Do not call email, Gemini, R2 or other external services while a database transaction is open. Outbox consumers perform post-commit work with idempotent delivery. Failure to refresh a cache or derived index must not roll back a committed profile/configuration save. Public delivery must still validate the authoritative published pointers.
 
 ## 5. Audit model
 
 Use the shared `app.audit_events` table. For organisation mutations, record:
 
 - Actor administrator ID.
-- Action key, such as `organisation.profile.updated` or `organisation.site_configuration.updated`.
+- Action key, such as `organisation.profile.draft_saved`, `organisation.profile.published`, `organisation.site_configuration.draft_saved` or `organisation.site_configuration.published`.
 - Target organisation ID and aggregate/revision identifiers.
 - UTC occurrence time.
 - Request/correlation ID.
