@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { getOrganisationConfigurationPreview } from "./get-organisation-configuration-preview";
 
-const aggregate = { organisationId: "org-1", version: 2, draftRevisionId: "draft-2", publishedRevisionId: "published-1" };
+const aggregate = { organisationId: "org-1", version: 2, draftRevisionId: "draft-2", publishedRevisionId: "published-1", createdAt: new Date("2026-01-01T00:00:00Z"), updatedAt: new Date("2026-01-02T00:00:00Z") };
 const revision = {
   id: "draft-2", organisationId: "org-1", version: 2,
   snapshot: { organisationId: "org-1", homepageSections: [], navigationItems: [], footerLinks: [], officialChannels: [], brandAssets: [] },
