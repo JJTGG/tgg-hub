@@ -296,7 +296,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
           INSERT INTO app.outbox_events
             (event_key, aggregate_type, aggregate_id, revision_id, payload)
           VALUES (
-            'organisation.profile.draft_saved', 'organisation_profile',
+            ${actionKey}, 'organisation_profile',
             ${aggregate.organisationId}::uuid, ${revisionId}::uuid,
             ${JSON.stringify({ revisionId, version: nextVersion })}::jsonb
           )
@@ -396,8 +396,6 @@ export function createOrganisationPersistence(database: AppDatabase) {
         `));
         if (!updated) return "conflict";
 
-        const actionKey = input.source === "restore" ? "organisation.site_configuration.restored_as_draft" : "organisation.site_configuration.draft_saved";
-        const summary = input.source === "restore" ? "Organisation site configuration restored as a new draft" : "Organisation site configuration draft saved";
         await tx.execute(sql`
           INSERT INTO app.audit_events
             (actor_admin_id, action_key, target_type, target_id, aggregate_version,
@@ -589,6 +587,8 @@ export function createOrganisationPersistence(database: AppDatabase) {
         `));
         if (!updated) return { status: "conflict" as const };
 
+        const actionKey = input.source === "restore" ? "organisation.site_configuration.restored_as_draft" : "organisation.site_configuration.draft_saved";
+        const summary = input.source === "restore" ? "Organisation site configuration restored as a new draft" : "Organisation site configuration draft saved";
         await tx.execute(sql`
           INSERT INTO app.audit_events
             (actor_admin_id, action_key, target_type, target_id, aggregate_version,
@@ -605,7 +605,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
           INSERT INTO app.outbox_events
             (event_key, aggregate_type, aggregate_id, revision_id, payload)
           VALUES (
-            'organisation.site_configuration.draft_saved',
+            ${actionKey},
             'organisation_site_configuration', ${input.organisationId}::uuid,
             ${revisionId}::uuid,
             ${JSON.stringify({ revisionId, version: nextVersion })}::jsonb
