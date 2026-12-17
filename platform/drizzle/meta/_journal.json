@@ -29,6 +29,13 @@
       "when": 1797525606760,
       "tag": "0003_lock_admin_runtime_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797525830667,
+      "tag": "0004_first_owner_bootstrap",
+      "breakpoints": true
     }
   ]
 }

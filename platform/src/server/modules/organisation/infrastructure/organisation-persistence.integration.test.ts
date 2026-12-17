@@ -36,6 +36,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
   let authConnection: Awaited<ReturnType<typeof connectAuthDatabase>> | null = null;
   let organisationId = "";
   let adminId = "";
+  let seededAuthUserId = "";
 
   const actorUserId = () => `integration-${randomUUID()}`;
   const timestamp = () => new Date("2026-12-17T10:00:00.000Z");
@@ -137,17 +138,17 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user" CASCADE',
     );
 
-    const authUserId = actorUserId();
+    seededAuthUserId = actorUserId();
     organisationId = randomUUID();
     adminId = randomUUID();
 
     await setupDatabase().query(
       'INSERT INTO auth."user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)',
-      [authUserId, "Integration Administrator", `${authUserId}@example.test`],
+      [seededAuthUserId, "Integration Administrator", `${seededAuthUserId}@example.test`],
     );
     await setupDatabase().query(
       "INSERT INTO app.admin_profiles (id, auth_user_id, display_name, status) VALUES ($1, $2, $3, 'active')",
-      [adminId, authUserId, "Integration Administrator"],
+      [adminId, seededAuthUserId, "Integration Administrator"],
     );
     await setupDatabase().query(
       "INSERT INTO app.organisations (id, organisation_key) VALUES ($1, 'tgg-hub')",
@@ -558,4 +559,43 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       reason: "not_authorized",
     });
   });
+  it("provisions the first platform Owner once and records the bootstrap audit event", async () => {
+    await setupDatabase().query("DELETE FROM app.admin_profiles WHERE id = $1", [adminId]);
+
+    const result = await setupDatabase().query(
+      "SELECT app.bootstrap_first_owner($1, $2) AS admin_profile_id",
+      [seededAuthUserId, "Initial Platform Owner"],
+    );
+    const ownerId = result.rows[0]?.admin_profile_id as string;
+    expect(ownerId).toMatch(/^[0-9a-f-]{36}$/i);
+
+    const [profile] = await setupDatabase().query(
+      "SELECT id, auth_user_id, display_name, status FROM app.admin_profiles WHERE id = $1",
+      [ownerId],
+    ).then((query) => query.rows);
+    expect(profile).toMatchObject({
+      id: ownerId,
+      auth_user_id: seededAuthUserId,
+      display_name: "Initial Platform Owner",
+      status: "active",
+    });
+
+    const [grant] = await setupDatabase().query(
+      "SELECT module_key, role, assigned_by_admin_id FROM app.admin_role_assignments WHERE admin_profile_id = $1",
+      [ownerId],
+    ).then((query) => query.rows);
+    expect(grant).toMatchObject({
+      module_key: "platform",
+      role: "owner",
+      assigned_by_admin_id: null,
+    });
+
+    expect(await countRows("app.audit_events", "action_key", "admin.owner.initialized")).toBe(1);
+
+    await expect(setupDatabase().query(
+      "SELECT app.bootstrap_first_owner($1, $2)",
+      [actorUserId(), "Second Owner"],
+    )).rejects.toThrow("The first platform Owner has already been provisioned");
+  });
+
 });
