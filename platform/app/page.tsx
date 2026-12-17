@@ -41,7 +41,7 @@ export default function PlatformHome() {
         <section className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
           <div className="flex flex-col items-start gap-6">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">
-              The Good Guy · Platform
+              TGG · Platform
             </p>
             <h1 className="max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight text-slate-950 sm:text-6xl">
               Independent by design.
@@ -89,7 +89,7 @@ export default function PlatformHome() {
         </section>
 
         <footer className="flex flex-col gap-2 border-t border-slate-200 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>TGG HUB · The Good Guy</span>
+          <span>TGG HUB</span>
           <span>Independent products. Shared purpose. No forced lock-in.</span>
         </footer>
       </div>
