@@ -5,6 +5,7 @@ import {
   withOrganisationAdmin,
 } from "@/src/server/auth/admin-api";
 import { updateOrganisationPublicConfiguration } from "@/src/server/modules/organisation/application/update-organisation-public-configuration";
+import { getOrganisationConfigurationPreview } from "@/src/server/modules/organisation/application/get-organisation-configuration-preview";
 import type { OrganisationPublicConfiguration } from "@/src/server/modules/organisation/domain/organisation";
 
 export const dynamic = "force-dynamic";
@@ -22,23 +23,24 @@ async function getOrganisationId(persistence: Parameters<typeof withOrganisation
 
 export async function GET(request: Request): Promise<Response> {
   return withOrganisationAdmin(request, async ({ principal, authorizer, persistence }) => {
-    if (!(await authorizer.canPreviewOrganisation(principal.actorId))) {
-      return adminJson({ error: "not_authorized" }, 403);
-    }
-
     const organisationId = await getOrganisationId(persistence);
     if (!organisationId) return adminJson({ error: "not_found" }, 404);
     const aggregate = await persistence.configurationRepository.getAggregate(organisationId);
     if (!isRecord(aggregate)) return adminJson({ error: "not_found" }, 404);
 
-    const [draft, published] = await Promise.all([
-      typeof aggregate.draftRevisionId === "string"
-        ? persistence.configurationRepository.getRevision(aggregate.draftRevisionId)
-        : null,
-      typeof aggregate.publishedRevisionId === "string"
-        ? persistence.configurationRepository.getRevision(aggregate.publishedRevisionId)
-        : null,
-    ]);
+    let draft = null;
+    if (typeof aggregate.draftRevisionId === "string") {
+      const preview = await getOrganisationConfigurationPreview(
+        { actorId: principal.actorId, organisationId },
+        { authorizer, repository: persistence.configurationRepository },
+      );
+      if (!preview.ok) return applicationErrorResponse(preview.reason);
+      draft = preview.revision;
+    }
+
+    const published = typeof aggregate.publishedRevisionId === "string"
+      ? await persistence.configurationRepository.getRevision(aggregate.publishedRevisionId)
+      : null;
 
     return adminJson({ aggregate, draft, published });
   });

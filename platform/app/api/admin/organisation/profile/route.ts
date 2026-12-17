@@ -5,6 +5,7 @@ import {
   withOrganisationAdmin,
 } from "@/src/server/auth/admin-api";
 import { updateOrganisationProfile } from "@/src/server/modules/organisation/application/update-organisation-profile";
+import { getOrganisationProfilePreview } from "@/src/server/modules/organisation/application/get-organisation-profile-preview";
 import type { EditableOrganisationProfile } from "@/src/server/modules/organisation/application/update-organisation-profile";
 
 export const dynamic = "force-dynamic";
@@ -15,21 +16,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function GET(request: Request): Promise<Response> {
   return withOrganisationAdmin(request, async ({ principal, authorizer, persistence }) => {
-    if (!(await authorizer.canPreviewOrganisation(principal.actorId))) {
-      return adminJson({ error: "not_authorized" }, 403);
-    }
-
     const aggregate = await persistence.profileRepository.getAggregate();
     if (!isRecord(aggregate)) return adminJson({ error: "not_found" }, 404);
 
-    const [draft, published] = await Promise.all([
-      typeof aggregate.draftRevisionId === "string"
-        ? persistence.profileRepository.getRevision(aggregate.draftRevisionId)
-        : null,
-      typeof aggregate.publishedRevisionId === "string"
-        ? persistence.profileRepository.getRevision(aggregate.publishedRevisionId)
-        : null,
-    ]);
+    let draft = null;
+    if (typeof aggregate.draftRevisionId === "string") {
+      const preview = await getOrganisationProfilePreview(
+        { actorId: principal.actorId },
+        { authorizer, repository: persistence.profileRepository },
+      );
+      if (!preview.ok) return applicationErrorResponse(preview.reason);
+      draft = preview.revision;
+    }
+
+    const published = typeof aggregate.publishedRevisionId === "string"
+      ? await persistence.profileRepository.getRevision(aggregate.publishedRevisionId)
+      : null;
 
     return adminJson({ aggregate, draft, published });
   });

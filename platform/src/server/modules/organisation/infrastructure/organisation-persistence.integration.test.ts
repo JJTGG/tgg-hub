@@ -24,6 +24,8 @@ import { createOrganisationPersistence } from "./organisation-persistence";
 import { createOrganisationAuthorizer } from "../../../auth/organisation-authorization";
 import { updateOrganisationProfile } from "../application/update-organisation-profile";
 import { publishOrganisationProfile } from "../application/publish-organisation-profile";
+import { getOrganisationProfilePreview } from "../application/get-organisation-profile-preview";
+import { getOrganisationConfigurationPreview } from "../application/get-organisation-configuration-preview";
 
 const connectionString = process.env.PLATFORM_TEST_DATABASE_URL;
 const databaseDescribe = connectionString ? describe : describe.skip;
@@ -489,6 +491,29 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     );
     expect(saved).toMatchObject({ ok: true });
     if (!saved.ok) return;
+
+    const profilePreview = await getOrganisationProfilePreview(
+      { actorId: adminId },
+      { authorizer, repository: profileRepository },
+    );
+    expect(profilePreview).toMatchObject({ ok: true, revision: { id: saved.revision.id } });
+    expect(await countRows("app.audit_events", "action_key", "organisation.profile.previewed")).toBe(1);
+
+    const configurationDraft = await repositories().configurationRepository.saveDraft({
+      organisationId,
+      expectedVersion: 1,
+      snapshot: configurationSnapshot(),
+      actorId: adminId,
+      createdAt: timestamp(),
+    });
+    expect(configurationDraft.status).toBe("saved");
+
+    const configurationPreview = await getOrganisationConfigurationPreview(
+      { actorId: adminId, organisationId },
+      { authorizer, repository: repositories().configurationRepository },
+    );
+    expect(configurationPreview).toMatchObject({ ok: true });
+    expect(await countRows("app.audit_events", "action_key", "organisation.site_configuration.previewed")).toBe(1);
 
     const published = await publishOrganisationProfile(
       {
