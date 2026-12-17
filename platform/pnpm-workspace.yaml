@@ -1,4 +1,5 @@
+packages:
+  - .
 allowBuilds:
   workerd: true
-allowBuilds:
   esbuild: true
