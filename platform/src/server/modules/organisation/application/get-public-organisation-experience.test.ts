@@ -65,8 +65,8 @@ function createRepository(
   configurationValue: unknown = configuration,
 ): OrganisationReadRepository {
   return {
-    getProfile: vi.fn().mockResolvedValue(profileValue),
-    getPublicConfiguration: vi.fn().mockResolvedValue(configurationValue),
+    getPublishedProfile: vi.fn().mockResolvedValue(profileValue),
+    getPublishedConfiguration: vi.fn().mockResolvedValue(configurationValue),
   };
 }
 
@@ -115,7 +115,7 @@ describe("getPublicOrganisationExperience", () => {
   it("returns null when the profile is invalid", async () => {
     const repository = createRepository({ ...profile, slug: "INVALID SLUG" });
     await expect(getPublicOrganisationExperience(repository)).resolves.toBeNull();
-    expect(repository.getPublicConfiguration).not.toHaveBeenCalled();
+    expect(repository.getPublishedConfiguration).not.toHaveBeenCalled();
   });
 
   it("fails closed when configuration is invalid or belongs to another organisation", async () => {
