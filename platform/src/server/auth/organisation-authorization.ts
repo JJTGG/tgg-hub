@@ -69,7 +69,7 @@ export function createOrganisationAuthorizer(database: AppDatabase) {
 
 export interface AuthenticatedAdminUser {
   readonly id: string;
-  readonly twoFactorEnabled?: boolean;
+  readonly twoFactorEnabled?: boolean | null;
 }
 
 export type AdminPrincipalResult =
