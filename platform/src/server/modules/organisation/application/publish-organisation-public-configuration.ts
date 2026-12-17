@@ -66,7 +66,8 @@ function isConfigurationRevision(value: unknown, organisationId: string): value 
 function isAggregate(value: unknown): value is OrganisationConfigurationAggregate {
   return isRecord(value) && isNonEmpty(value.organisationId) &&
     isValidAggregateVersion(value.version) && isNullableId(value.draftRevisionId) &&
-    isNullableId(value.publishedRevisionId);
+    isNullableId(value.publishedRevisionId) &&
+    isValidDate(value.createdAt) && isValidDate(value.updatedAt);
 }
 function isNullableId(value: unknown): value is string | null { return value === null || isNonEmpty(value); }
 function isNonEmpty(value: unknown): value is string { return typeof value === "string" && value.trim().length > 0; }
