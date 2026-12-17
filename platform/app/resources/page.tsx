@@ -7,6 +7,7 @@ export default function ResourcesPage() {
   return (
     <PublicSectionPage
       eyebrow="Resources"
+      activePath="/resources"
       title="Documentation and useful material, with context."
       description="Find publications and documentation with clear authorship, source, classification, and publication history."
       scope={["Documentation and guides", "Articles and publications", "Authorship and source attribution", "Publication status and revision history"]}
