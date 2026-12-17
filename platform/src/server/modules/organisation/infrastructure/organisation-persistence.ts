@@ -69,7 +69,10 @@ async function loadConfigurationSnapshot(
         await tx.execute(sql`
           SELECT section_id AS "sectionId", content_record_id AS "contentRecordId", position
           FROM app.organisation_homepage_section_content_records
-          WHERE section_id = ANY(${sectionIds}::uuid[])
+          WHERE section_id IN (${sql.join(
+            sectionIds.map((sectionId) => sql`${sectionId}::uuid`),
+            sql`, `,
+          )})
           ORDER BY position ASC
         `),
       );
