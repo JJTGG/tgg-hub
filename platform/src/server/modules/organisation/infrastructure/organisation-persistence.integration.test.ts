@@ -471,6 +471,9 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(grants.rows).toHaveLength(1);
     expect(await authorizer.canManageOrganisation(adminId)).toBe(true);
 
+    const aggregateBefore = await profileRepository.getAggregate();
+    console.info("Organisation integration aggregate", JSON.stringify(aggregateBefore, (_key, value) => value instanceof Date ? value.toISOString() : value));
+
     const saved = await updateOrganisationProfile(
       {
         actorId: adminId,
@@ -479,6 +482,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       },
       { authorizer, repository: profileRepository },
     );
+    console.info("Organisation integration use-case result", JSON.stringify(saved));
     expect(saved).toMatchObject({ ok: true });
     if (!saved.ok) return;
 
