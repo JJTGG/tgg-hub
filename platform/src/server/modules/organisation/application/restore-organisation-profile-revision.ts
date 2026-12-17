@@ -15,7 +15,7 @@ export async function restoreOrganisationProfileRevision(
       saveDraft(input: {
         readonly organisationId: string; readonly expectedVersion: number;
         readonly snapshot: OrganisationProfileRevision["snapshot"];
-        readonly actorId: string; readonly createdAt: Date;
+        readonly actorId: string; readonly createdAt: Date; readonly source: "restore";
       }): Promise<
         | { readonly status: "saved"; readonly revision: OrganisationProfileRevision; readonly aggregate: OrganisationProfileAggregate }
         | { readonly status: "not_found" | "conflict" }
@@ -46,6 +46,7 @@ export async function restoreOrganisationProfileRevision(
     snapshot: { ...source.snapshot },
     actorId: command.actorId,
     createdAt,
+    source: "restore",
   });
   return outcome.status === "saved"
     ? { ok: true as const, revision: outcome.revision, aggregate: outcome.aggregate }
