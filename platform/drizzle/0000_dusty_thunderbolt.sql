@@ -1,3 +1,5 @@
+CREATE SCHEMA IF NOT EXISTS "app";--> statement-breakpoint
+CREATE SCHEMA IF NOT EXISTS "auth";--> statement-breakpoint
 CREATE TYPE "app"."admin_role" AS ENUM('owner', 'administrator', 'editor');--> statement-breakpoint
 CREATE TABLE "app"."admin_profiles" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
