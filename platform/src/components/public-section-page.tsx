@@ -1,4 +1,4 @@
-import { PublicNavigation } from "./public-site-navigation";
+import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "./public-site-chrome";
 
 type PublicSectionPageProps = {
   eyebrow: string;
@@ -19,26 +19,10 @@ export function PublicSectionPage({
 }: PublicSectionPageProps) {
   return (
     <>
-      <a
-        href="#main-content"
-        className="sr-only z-50 rounded-md bg-blue-700 px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-      >
-        Skip to main content
-      </a>
+      <SkipToContent />
       <main id="main-content" className="min-h-screen">
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
-        <header className="flex flex-col gap-5 border-b border-slate-200/80 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <a href="/" aria-label="TGG HUB home" className="block w-40 shrink-0 sm:w-48">
-            <img
-              src="/brand/tgg-hub-lockup-light.svg"
-              alt="TGG HUB — Independent by design. Connected by purpose."
-              className="h-auto w-full"
-              width="1200"
-              height="360"
-            />
-          </a>
-          <PublicNavigation activePath={activePath} />
-        </header>
+        <PublicSiteHeader activePath={activePath } />
 
         <section className="py-16 sm:py-24">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">{eyebrow}</p>
@@ -72,13 +56,7 @@ export function PublicSectionPage({
           <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{boundary}</p>
         </section>
 
-        <footer className="flex flex-col gap-5 border-t border-slate-200 py-8 sm:flex-row sm:items-center sm:justify-between">
-          <img src="/brand/tgg-hub-lockup-light.svg" alt="TGG HUB" className="h-auto w-36" width="1200" height="360" />
-          <p className="text-xs leading-6 text-slate-500 sm:text-right">
-            Independent products. Shared purpose. No forced lock-in.
-            <span className="block">Platform preview · Development environment</span>
-          </p>
-        </footer>
+        <PublicSiteFooter />
       </div>
       </main>
     </> 
