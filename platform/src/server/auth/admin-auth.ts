@@ -44,7 +44,8 @@ export function createAdminAuth(configuration: AdminAuthConfiguration) {
     advanced: {
       useSecureCookies: true,
       database: {
-        generateId: "uuid",
+        // The auth schema stores IDs as text, so generate UUID strings in the runtime.
+        generateId: () => crypto.randomUUID(),
       },
     },
     plugins: [
