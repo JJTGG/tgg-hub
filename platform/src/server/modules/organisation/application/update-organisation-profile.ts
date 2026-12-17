@@ -49,7 +49,8 @@ export async function updateOrganisationProfile(
 ): Promise<UpdateOrganisationProfileResult> {
   if (
     !isNonEmpty(command.actorId) ||
-    !isValidDate(command.expectedUpdatedAt)
+    !isValidDate(command.expectedUpdatedAt) ||
+    !isValidEditableProfileChanges(command.changes)
   ) {
     return { ok: false, reason: "invalid_input" };
   }
@@ -69,10 +70,21 @@ export async function updateOrganisationProfile(
   }
 
   const updatedAt = (dependencies.now ?? (() => new Date()))();
+  if (!isValidDate(updatedAt)) {
+    return { ok: false, reason: "invalid_input" };
+  }
 
+  // Explicit field assignment prevents mass assignment of immutable identity
+  // fields or unexpected properties supplied by an untrusted request.
   const nextProfile: OrganisationProfile = {
-    ...currentValue,
-    ...command.changes,
+    id: currentValue.id,
+    name: command.changes.name,
+    slug: command.changes.slug,
+    tagline: command.changes.tagline,
+    summary: command.changes.summary,
+    description: command.changes.description,
+    aboutContent: command.changes.aboutContent,
+    createdAt: currentValue.createdAt,
     updatedAt,
   };
 
@@ -93,10 +105,32 @@ export async function updateOrganisationProfile(
   return { ok: true, profile: nextProfile };
 }
 
+function isValidEditableProfileChanges(
+  value: unknown,
+): value is EditableOrganisationProfile {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isNonEmpty(value.name) &&
+    isNonEmpty(value.slug) &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.slug) &&
+    isNonEmpty(value.tagline) &&
+    isNonEmpty(value.summary) &&
+    isNonEmpty(value.description) &&
+    isNonEmpty(value.aboutContent)
+  );
+}
+
 function isNonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
 function isValidDate(value: unknown): value is Date {
   return value instanceof Date && !Number.isNaN(value.getTime());
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
