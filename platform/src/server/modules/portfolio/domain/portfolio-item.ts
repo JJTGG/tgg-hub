@@ -63,6 +63,7 @@ export function parsePortfolioLifecycle(
     return null;
   }
 
-  const options = getPortfolioLifecycleOptions(type);
+  const options =
+    type === "product" ? productLifecycles : projectLifecycles;
   return options.find((option) => option === value) ?? null;
 }
