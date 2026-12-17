@@ -42,12 +42,40 @@ export async function readAdminJson(
     return { ok: false, reason: "body_too_large" };
   }
 
-  const body = await request.text();
-  if (new TextEncoder().encode(body).byteLength > 65_536) {
-    return { ok: false, reason: "body_too_large" };
+  const reader = request.body?.getReader();
+  if (!reader) {
+    return { ok: false, reason: "invalid_json" };
+  }
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > 65_536) {
+        await reader.cancel();
+        return { ok: false, reason: "body_too_large" };
+      }
+
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+
+  const bodyBytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bodyBytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
 
   try {
+    const body = new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes);
     return { ok: true, value: JSON.parse(body) as unknown };
   } catch {
     return { ok: false, reason: "invalid_json" };
