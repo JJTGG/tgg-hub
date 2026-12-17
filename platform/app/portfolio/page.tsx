@@ -7,6 +7,7 @@ export default function PortfolioPage() {
   return (
     <PublicSectionPage
       eyebrow="Portfolio"
+      activePath="/portfolio"
       title="Products and projects, with their own identity."
       description="Explore the work associated with TGG HUB while keeping product and project identity, attribution, lifecycle, and publication status clear."
       scope={["Products and their availability", "Projects and demonstrated outcomes", "Ownership and development attribution", "Associated repositories and approved destinations"]}
