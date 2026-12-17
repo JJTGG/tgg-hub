@@ -28,7 +28,7 @@ export interface OrganisationConfigurationWriteRepository {
   saveDraft(input: {
     readonly organisationId: string;
     readonly expectedVersion: number;
-    readonly snapshot: EditableOrganisationConfiguration;
+    readonly snapshot: OrganisationConfigurationRevision["snapshot"];
     readonly actorId: string;
     readonly createdAt: Date;
   }): Promise<
