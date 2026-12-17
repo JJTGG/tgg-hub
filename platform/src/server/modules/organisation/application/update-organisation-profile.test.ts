@@ -61,7 +61,7 @@ describe("updateOrganisationProfile", () => {
       id: "attacker-controlled-id",
       createdAt: new Date("2030-01-01T00:00:00.000Z"),
       internalFlag: true,
-    } as typeof changes;
+    } as unknown as typeof changes;
 
     const result = await updateOrganisationProfile(
       { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes: forgedChanges },
