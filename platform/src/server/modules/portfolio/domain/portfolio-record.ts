@@ -65,15 +65,18 @@ export function isValidPortfolioItemIdentity(
     !isNonEmpty(value.name) ||
     !isNonEmpty(value.slug) ||
     !isNonEmpty(value.summary) ||
-    !isNonEmpty(value.description)
+    !isNonEmpty(value.description) ||
+    !isNonEmpty(value.attribution)
   ) {
     return false;
   }
 
-  if (
-    parsePortfolioLifecycle(value.type, value.lifecycle) === null ||
-    !isNonEmpty(value.attribution)
-  ) {
+  const lifecycleIsValid =
+    value.type === "product"
+      ? parsePortfolioLifecycle("product", value.lifecycle) !== null
+      : parsePortfolioLifecycle("project", value.lifecycle) !== null;
+
+  if (!lifecycleIsValid) {
     return false;
   }
 
