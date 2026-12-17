@@ -12,7 +12,9 @@ export async function getOrganisationProfilePreview(
     readonly repository: {
       getAggregate(): Promise<unknown>;
       getRevision(revisionId: string): Promise<unknown>;
+      recordPreview(input: { readonly actorId: string; readonly organisationId: string; readonly revisionId: string; readonly previewedAt: Date }): Promise<void>;
     };
+    readonly now?: () => Date;
   },
 ) {
   if (!isNonEmpty(command.actorId) || (command.revisionId !== undefined && !isNonEmpty(command.revisionId))) {
@@ -27,6 +29,9 @@ export async function getOrganisationProfilePreview(
   if (!revisionId) return { ok: false as const, reason: "not_found" as const };
   const revision = await dependencies.repository.getRevision(revisionId);
   if (!isRevision(revision, aggregate.organisationId)) return { ok: false as const, reason: "not_found" as const };
+  const previewedAt = (dependencies.now ?? (() => new Date()))();
+  if (!isValidDate(previewedAt)) return { ok: false as const, reason: "invalid_input" as const };
+  await dependencies.repository.recordPreview({ actorId: command.actorId, organisationId: aggregate.organisationId, revisionId, previewedAt });
   return { ok: true as const, revision };
 }
 function isAggregate(value: unknown): value is OrganisationProfileAggregate {
