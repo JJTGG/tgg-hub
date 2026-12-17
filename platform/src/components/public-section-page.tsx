@@ -20,9 +20,9 @@ export function PublicSectionPage({
   return (
     <>
       <SkipToContent />
-      <main id="main-content" className="min-h-screen">
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
         <PublicSiteHeader activePath={activePath } />
+        <main id="main-content" className="min-h-screen">
 
         <section className="py-16 sm:py-24">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">{eyebrow}</p>
@@ -56,9 +56,9 @@ export function PublicSectionPage({
           <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{boundary}</p>
         </section>
 
+        </main>
         <PublicSiteFooter />
       </div>
-      </main>
     </> 
   );
 }
