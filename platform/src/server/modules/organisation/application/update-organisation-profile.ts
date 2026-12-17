@@ -1,6 +1,5 @@
 import {
   isValidAggregateVersion,
-  isValidOrganisationProfile,
   type OrganisationProfile,
   type OrganisationProfileAggregate,
   type OrganisationProfileRevision,
