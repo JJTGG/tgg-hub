@@ -110,7 +110,7 @@ The application domain types and write commands should gain a positive integer `
 One database transaction must:
 
 1. Verify the expected profile aggregate version.
-2. Validate slug availability against current and historical slugs.
+2. Validate the candidate slug against the currently published Organisation slug and Organisation-local historical slugs. A global cross-module slug registry and final case-folding policy remain open before other content modules add public routes.
 3. Insert a new immutable draft revision snapshot from allowlisted fields.
 4. Advance `draft_revision_id`, increment the aggregate version and update `updated_at`; do not change `published_revision_id`.
 5. Insert a bounded audit event identifying the draft save.
@@ -139,7 +139,7 @@ Do not call email, Gemini, R2 or other external services while a database transa
 Use the shared `app.audit_events` table. For organisation mutations, record:
 
 - Actor administrator ID.
-- Action key, such as `organisation.profile.draft_saved`, `organisation.profile.published`, `organisation.site_configuration.draft_saved` or `organisation.site_configuration.published`.
+- Action key, such as `organisation.profile.draft_saved`, `organisation.profile.previewed`, `organisation.profile.restored_as_draft`, `organisation.profile.published`, and the corresponding `organisation.site_configuration.*` actions.
 - Target organisation ID and aggregate/revision identifiers.
 - UTC occurrence time.
 - Request/correlation ID.
@@ -160,7 +160,7 @@ Recommended `app.organisation_slug_history` fields:
 - Superseded timestamp.
 - Replaced-by/current slug at the time of change.
 
-A slug change and history insert occur in the profile-save transaction. Old slugs are never silently reassigned to another public target. Route resolution checks the current slug first, then the history table and issues a permanent redirect. The exact namespace and case-folding rule must be shared with other public slugs before final constraints are written.
+A slug history row is inserted or its redirect target is advanced only when the corresponding profile revision is published; this pointer change and history update share one transaction. Draft saves do not change public slug routing. Old slugs are never silently reassigned to another public target. Route resolution checks the current slug first, then the history table and issues a permanent redirect. The exact namespace and case-folding rule must be shared with other public slugs before final constraints are written.
 
 ## 7. Publication model — approved
 
@@ -174,7 +174,7 @@ Organisation Profile and public-site configuration use draft-first, explicit pub
 - Saving a draft never advances the published pointer and never triggers public cache, sitemap or search-index refreshes.
 - Publishing is a distinct, explicit use case. It validates the selected revision, checks the expected aggregate version, advances only the corresponding published pointer, writes an audit event and emits an outbox event atomically.
 - Profile and site configuration may be published independently. A coordinated combined publish is not part of this implementation unless separately designed and approved.
-- The initial bootstrap creates a valid published revision for each aggregate. A draft pointer may be null until the first edit.
+- The initial seed creates the Organisation identity and empty profile/site-settings aggregates with null draft and published pointers. No public profile or configuration is returned until reviewed content is saved and explicitly published.
 - Each save creates a new immutable draft revision. The aggregate's single draft pointer identifies the current working draft; previous draft revisions remain in history but are no longer the current working draft.
 - Restoring any historical revision creates a new draft revision containing that historical snapshot. It never changes or deletes the selected historical revision and never publishes automatically.
 
@@ -192,20 +192,22 @@ Organisation Profile and public-site configuration use draft-first, explicit pub
 - Publishing a selected revision must verify that it belongs to the same organisation and aggregate, is structurally valid, and remains available. A failed publish leaves the previous published pointer unchanged.
 - Public cache invalidation and derived-index refresh are post-commit outbox work. Public delivery remains correct even if refresh is delayed because it rechecks the authoritative published pointer.
 
-## 8. Implementation sequence
+## 8. Implementation sequence and remaining work
 
-1. Apply the approved draft/publish model to Organisation domain and application contracts.
-2. Add integer version-based concurrency, immutable draft saves, explicit publish, authenticated preview and restore-as-new-draft use cases with tests.
-3. Implement Drizzle schema for organisation identity, profile revisions/pointers, site-settings revisions/pointers, slug history and required audit/outbox references.
-4. Add migration tests against a clean preview database and representative seed data.
-5. Implement repositories with transaction-level tests for stale writes, rollback, immutable history, slug collisions, publication pointer atomicity and audit atomicity.
-6. Connect the public Organisation projection exclusively to published profile and configuration revisions; implement a separate permission-checked preview path.
-7. Add administrator permission enforcement through the approved server-side permission service; Better Auth remains the identity/session provider, not the domain authorizer itself.
+**Implemented:** draft-first domain/application contracts; integer aggregate versions; immutable revision and publication use cases; permission-checked preview; restore-as-new-draft; audit/outbox persistence; Drizzle schema and migrations; development database seed; separate app/auth roles; Better Auth/TOTP configuration; MFA-gated administrator principal resolution; Organisation permission checks.
+
+**Remaining:**
+1. Configure the two Cloudflare Hyperdrive bindings and Worker secrets for the development preview.
+2. Establish a controlled first-Owner provisioning flow; public sign-up remains disabled.
+3. Add integration tests against the connected development database for transaction rollback, foreign-key rejection, stale writes, publication atomicity and audit/outbox atomicity.
+4. Connect the public Organisation projection to the public pages/API and build the private administration UI.
+5. Define a global cross-module slug registry and case-folding rule before additional modules expose overlapping routes.
+6. Finalise media storage provider and upload lifecycle; the schema intentionally remains provider-extensible.
 
 No production migration, production database mutation or production routing change is authorised by this design. Development-only database provisioning and migrations are tracked in the implementation status below.
 
 
-## 10. Development implementation status — 17 December 2026
+## 9. Development implementation status — 17 December 2026
 
 The initial PostgreSQL schema and two follow-up migrations are generated by Drizzle and applied to the Neon **development branch only**. The Drizzle migration ledger records all applied migrations. The default Neon branch and production website remain untouched.
 
