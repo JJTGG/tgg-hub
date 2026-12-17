@@ -60,9 +60,9 @@ export default function PlatformHome() {
   return (
     <>
       <SkipToContent />
-      <main id="main-content" className="min-h-screen overflow-hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
         <PublicSiteHeader activePath={"/" } includePrinciples />
+        <main id="main-content" className="min-h-screen">
 
         <section id="top" className="relative grid gap-12 py-20 sm:py-28 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="pointer-events-none absolute -right-40 -top-20 -z-10 size-[34rem] rounded-full bg-blue-100/60 blur-3xl" />
@@ -182,9 +182,9 @@ export default function PlatformHome() {
           </div>
         </section>
 
+        </main>
         <PublicSiteFooter />
       </div>
-      </main>
     </>
   );
 }
