@@ -1,0 +1,35 @@
+export default function AdminOverviewPage() {
+  return (
+    <section>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Workspace</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Administration overview</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+          Manage the public Organisation identity and presentation settings. Each change is saved as a draft and remains private until explicitly published.
+        </p>
+      </div>
+
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <a href="/admin/organisation" className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-300 hover:shadow-lg hover:shadow-slate-200/60">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-[0.15em] text-blue-700">Core domain</span>
+            <span aria-hidden="true" className="text-slate-400 transition group-hover:text-blue-700">↗</span>
+          </div>
+          <h2 className="mt-5 text-xl font-semibold text-slate-950">Organisation profile</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Edit the organisation name, positioning, description and public profile. Review the published version and publish approved drafts.
+          </p>
+          <p className="mt-6 text-xs font-semibold text-blue-700">Open profile workspace</p>
+        </a>
+
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">Next in sequence</p>
+          <h2 className="mt-5 text-xl font-semibold text-slate-800">Public-site configuration</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            Navigation, homepage sections, footer links, official channels and brand asset references will be managed separately from the Organisation profile.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
