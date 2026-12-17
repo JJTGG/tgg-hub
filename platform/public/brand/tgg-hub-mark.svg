@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+<title id="title">TGG HUB mark</title>
+<desc id="desc">Open architectural TGG monogram in white and cobalt blue on a graphite background.</desc>
+<rect width="256" height="256" rx="52" fill="#0B0F14"/>
+<g transform="translate(-70 -61) scale(1.05)" fill="none" stroke="#F8FAFC" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter">
+  <path d="M76 25 H168 L227 84 V153 L181 199"/>
+  <path d="M151 232 H28 V73"/>
+</g>
+<path d="M28 73 L76 25" transform="translate(-70 -61) scale(1.05)" fill="none" stroke="#176BCE" stroke-width="9" stroke-linecap="butt"/>
+<g transform="translate(-70 -61) scale(1.05)" fill="none" stroke="#F8FAFC" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M73 88 H141 M109 88 V117" stroke-linecap="square"/>
+  <path d="M120 117 H109 C93 117 83 128 83 144 C83 161 95 174 111 174 C128 174 139 161 139 144 V141 H120"/>
+  <path d="M189 117 H178 C162 117 152 128 152 144 C152 161 164 174 180 174 C197 174 208 161 208 144 V141 H189"/>
+</g>
+</svg>
