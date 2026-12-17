@@ -1,140 +1,80 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  updateOrganisationProfile,
-  type OrganisationProfileWriteRepository,
-} from "./update-organisation-profile";
+import { updateOrganisationProfile, type OrganisationProfileWriteRepository } from "./update-organisation-profile";
 
-const currentProfile = {
-  id: "organisation-1",
-  name: "TGG HUB",
-  slug: "tgg-hub",
-  tagline: "Independent by design. Connected by purpose.",
-  summary: "An independent digital ecosystem.",
-  description: "Current description.",
-  aboutContent: "Current About content.",
-  createdAt: new Date("2026-01-01T00:00:00.000Z"),
-  updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+const aggregate = {
+  organisationId: "organisation-1", version: 4, draftRevisionId: "draft-3",
+  publishedRevisionId: "published-2", createdAt: new Date("2026-01-01T00:00:00Z"),
+  updatedAt: new Date("2026-01-02T00:00:00Z"),
 };
-
 const changes = {
-  name: "TGG HUB",
-  slug: "tgg-hub",
-  tagline: "Independent by design. Connected by purpose.",
-  summary: "Updated summary.",
-  description: "Updated description.",
-  aboutContent: "Updated About content.",
+  name: "TGG HUB", slug: "tgg-hub", tagline: "Independent by design. Connected by purpose.",
+  summary: "Updated summary.", description: "Updated description.", aboutContent: "Updated About content.",
 };
+const revision = {
+  id: "revision-5", organisationId: "organisation-1", version: 5, snapshot: changes,
+  createdAt: new Date("2026-01-03T00:00:00Z"), createdByAdminId: "admin-1",
+};
+const nextAggregate = { ...aggregate, version: 5, draftRevisionId: revision.id, updatedAt: revision.createdAt };
 
-function setup(outcome: "updated" | "not_found" | "conflict" = "updated") {
+function setup(status: "saved" | "not_found" | "conflict" = "saved") {
   const repository: OrganisationProfileWriteRepository = {
-    getProfile: vi.fn().mockResolvedValue(currentProfile),
-    updateProfile: vi.fn().mockResolvedValue(outcome),
+    getAggregate: vi.fn().mockResolvedValue(aggregate),
+    saveDraft: vi.fn().mockResolvedValue(status === "saved"
+      ? { status, revision, aggregate: nextAggregate }
+      : { status }),
   };
   const authorizer = { canManageOrganisation: vi.fn().mockResolvedValue(true) };
-  const now = () => new Date("2026-01-03T00:00:00.000Z");
+  const now = () => revision.createdAt;
   return { repository, authorizer, now };
 }
 
 describe("updateOrganisationProfile", () => {
-  it("updates editable fields while preserving identity and creation time", async () => {
+  it("creates an immutable draft revision without advancing the published pointer", async () => {
     const dependencies = setup();
-    const result = await updateOrganisationProfile(
-      { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
-      dependencies,
-    );
-
-    expect(result).toEqual({
-      ok: true,
-      profile: { ...currentProfile, ...changes, updatedAt: dependencies.now() },
+    const result = await updateOrganisationProfile({ actorId: "admin-1", expectedVersion: 4, changes }, dependencies);
+    expect(result).toEqual({ ok: true, revision, aggregate: nextAggregate });
+    expect(dependencies.repository.saveDraft).toHaveBeenCalledWith({
+      organisationId: "organisation-1", expectedVersion: 4, snapshot: changes,
+      actorId: "admin-1", createdAt: revision.createdAt,
     });
-    expect(dependencies.repository.updateProfile).toHaveBeenCalledWith({
-      profile: { ...currentProfile, ...changes, updatedAt: dependencies.now() },
-      expectedUpdatedAt: currentProfile.updatedAt,
-      actorId: "admin-1",
-    });
+    expect(nextAggregate.publishedRevisionId).toBe(aggregate.publishedRevisionId);
   });
 
-  it("does not allow request properties to overwrite immutable identity fields", async () => {
+  it("strips forged identity and unexpected request properties", async () => {
     const dependencies = setup();
-    const forgedChanges = {
-      ...changes,
-      id: "attacker-controlled-id",
-      createdAt: new Date("2030-01-01T00:00:00.000Z"),
-      internalFlag: true,
-    } as unknown as typeof changes;
-
-    const result = await updateOrganisationProfile(
-      { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes: forgedChanges },
-      dependencies,
-    );
-
-    expect(result).toEqual({
-      ok: true,
-      profile: { ...currentProfile, ...changes, updatedAt: dependencies.now() },
-    });
+    const forged = { ...changes, organisationId: "attacker", privateFlag: true } as typeof changes;
+    await updateOrganisationProfile({ actorId: "admin-1", expectedVersion: 4, changes: forged }, dependencies);
+    expect(dependencies.repository.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ snapshot: changes }));
   });
 
   it("rejects unauthorised actors before reading or writing", async () => {
     const dependencies = setup();
     dependencies.authorizer.canManageOrganisation.mockResolvedValue(false);
-    await expect(
-      updateOrganisationProfile(
-        { actorId: "editor-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
-        dependencies,
-      ),
-    ).resolves.toEqual({ ok: false, reason: "not_authorized" });
-    expect(dependencies.repository.getProfile).not.toHaveBeenCalled();
-    expect(dependencies.repository.updateProfile).not.toHaveBeenCalled();
+    await expect(updateOrganisationProfile({ actorId: "editor-1", expectedVersion: 4, changes }, dependencies))
+      .resolves.toEqual({ ok: false, reason: "not_authorized" });
+    expect(dependencies.repository.getAggregate).not.toHaveBeenCalled();
+    expect(dependencies.repository.saveDraft).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid profile changes without persisting", async () => {
+  it("rejects invalid fields and invalid aggregate versions", async () => {
     const dependencies = setup();
-    await expect(
-      updateOrganisationProfile(
-        {
-          actorId: "admin-1",
-          expectedUpdatedAt: currentProfile.updatedAt,
-          changes: { ...changes, slug: "Invalid Slug" },
-        },
-        dependencies,
-      ),
-    ).resolves.toEqual({ ok: false, reason: "invalid_input" });
-    expect(dependencies.repository.updateProfile).not.toHaveBeenCalled();
+    await expect(updateOrganisationProfile({ actorId: "admin-1", expectedVersion: 4, changes: { ...changes, slug: "Bad Slug" } }, dependencies))
+      .resolves.toEqual({ ok: false, reason: "invalid_input" });
+    await expect(updateOrganisationProfile({ actorId: "admin-1", expectedVersion: 0, changes }, dependencies))
+      .resolves.toEqual({ ok: false, reason: "invalid_input" });
+    expect(dependencies.repository.saveDraft).not.toHaveBeenCalled();
   });
 
-  it("rejects stale edits before attempting a write", async () => {
+  it("rejects stale aggregate versions before writing", async () => {
     const dependencies = setup();
-    await expect(
-      updateOrganisationProfile(
-        {
-          actorId: "admin-1",
-          expectedUpdatedAt: new Date("2025-12-31T00:00:00.000Z"),
-          changes,
-        },
-        dependencies,
-      ),
-    ).resolves.toEqual({ ok: false, reason: "conflict" });
-    expect(dependencies.repository.updateProfile).not.toHaveBeenCalled();
+    await expect(updateOrganisationProfile({ actorId: "admin-1", expectedVersion: 3, changes }, dependencies))
+      .resolves.toEqual({ ok: false, reason: "conflict" });
+    expect(dependencies.repository.saveDraft).not.toHaveBeenCalled();
   });
 
-  it("propagates a repository-level concurrency conflict", async () => {
+  it("propagates repository-level conflicts", async () => {
     const dependencies = setup("conflict");
-    await expect(
-      updateOrganisationProfile(
-        { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
-        dependencies,
-      ),
-    ).resolves.toEqual({ ok: false, reason: "conflict" });
-  });
-
-  it("reports a missing organisation profile", async () => {
-    const dependencies = setup();
-    dependencies.repository.getProfile = vi.fn().mockResolvedValue(null);
-    await expect(
-      updateOrganisationProfile(
-        { actorId: "admin-1", expectedUpdatedAt: currentProfile.updatedAt, changes },
-        dependencies,
-      ),
-    ).resolves.toEqual({ ok: false, reason: "not_found" });
+    await expect(updateOrganisationProfile({ actorId: "admin-1", expectedVersion: 4, changes }, dependencies))
+      .resolves.toEqual({ ok: false, reason: "conflict" });
   });
 });
