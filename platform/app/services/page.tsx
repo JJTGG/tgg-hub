@@ -7,6 +7,7 @@ export default function ServicesPage() {
   return (
     <PublicSectionPage
       eyebrow="Services"
+      activePath="/services"
       title="Understand the services offered by TGG HUB."
       description="Services have a distinct commercial identity and scope. They are not treated as products or projects in the portfolio."
       scope={["Service descriptions and scope", "Capabilities and delivery boundaries", "Relevant classifications", "Service-specific enquiry pathways"]}
