@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
 import {
   afterAll,
   afterEach,
@@ -9,7 +12,10 @@ import {
   expect,
   it,
 } from "vitest";
-import { connectAppDatabase } from "../../../db/connection";
+import { connectAppDatabase, connectAuthDatabase } from "../../../db/connection";
+import { authSchema } from "../../../db/schema";
+import { createAdminAuth } from "../../../auth/admin-auth";
+import { requireAdminPrincipal } from "../../../auth/require-admin";
 import type {
   OrganisationConfigurationRevision,
   OrganisationProfileRevision,
@@ -22,6 +28,7 @@ const databaseDescribe = connectionString ? describe : describe.skip;
 databaseDescribe("Organisation PostgreSQL persistence", () => {
   let setupClient: Client | null = null;
   let appConnection: Awaited<ReturnType<typeof connectAppDatabase>> | null = null;
+  let authConnection: Awaited<ReturnType<typeof connectAuthDatabase>> | null = null;
   let organisationId = "";
   let adminId = "";
 
@@ -151,11 +158,16 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     );
 
     appConnection = await connectAppDatabase({ connectionString: getConnectionString() });
+    authConnection = await connectAuthDatabase({ connectionString: getConnectionString() });
   });
 
   afterEach(async () => {
-    await appConnection?.close();
+    await Promise.all([
+      appConnection?.close(),
+      authConnection?.close(),
+    ]);
     appConnection = null;
+    authConnection = null;
   });
 
   afterAll(async () => {
@@ -335,4 +347,108 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await countRows("app.audit_events", "actor_admin_id", adminId)).toBe(2);
     expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(2);
   });
+
+  it("uses the Better Auth PostgreSQL schema, blocks public signup, and rejects sessions without verified MFA", async () => {
+    if (!authConnection || !appConnection) {
+      throw new Error("The PostgreSQL integration connections have not been initialised.");
+    }
+
+    const baseURL = "https://platform.integration.test";
+    const secret = "integration-only-better-auth-secret-2026";
+    const email = `auth-${randomUUID()}@example.test`;
+    const password = "Integration-Test-Password-2026";
+
+    const testSeedAuth = betterAuth({
+      appName: "TGG HUB Administration",
+      baseURL,
+      secret,
+      trustedOrigins: [baseURL],
+      database: drizzleAdapter(authConnection.db, {
+        provider: "pg",
+        schema: authSchema,
+        schemaName: "auth",
+      }),
+      emailAndPassword: {
+        enabled: true,
+        disableSignUp: false,
+        autoSignIn: false,
+      },
+      advanced: {
+        useSecureCookies: true,
+        database: {
+          generateId: "uuid",
+        },
+      },
+      plugins: [
+        twoFactor({
+          issuer: "TGG HUB",
+          trustDeviceMaxAge: 0,
+          skipVerificationOnEnable: false,
+          totpOptions: {
+            digits: 6,
+            period: 30,
+          },
+          backupCodeOptions: {
+            amount: 10,
+            length: 10,
+            storeBackupCodes: "encrypted",
+          },
+        }),
+      ],
+    });
+
+    const created = await testSeedAuth.api.signUpEmail({
+      body: {
+        email,
+        password,
+        name: "Integration Auth User",
+      },
+    });
+    expect(created.user.email).toBe(email);
+
+    const adminAuth = createAdminAuth({
+      database: authConnection.db,
+      secret,
+      baseURL,
+    });
+
+    await expect(adminAuth.api.signUpEmail({
+      body: {
+        email: `blocked-${randomUUID()}@example.test`,
+        password,
+        name: "Blocked Signup",
+      },
+    })).rejects.toThrow();
+
+    const signIn = await adminAuth.api.signInEmail({
+      returnHeaders: true,
+      body: {
+        email,
+        password,
+        rememberMe: false,
+      },
+    });
+    expect(signIn.response.user.email).toBe(email);
+
+    const cookie = signIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    expect(cookie.length).toBeGreaterThan(0);
+
+    const request = new Request(`${baseURL}/api/admin/session`, {
+      headers: { cookie },
+    });
+    const principal = await requireAdminPrincipal(
+      request,
+      adminAuth,
+      appConnection.db,
+    );
+
+    expect(principal).toEqual({
+      ok: false,
+      reason: "mfa_required",
+    });
+  });
+
 });
