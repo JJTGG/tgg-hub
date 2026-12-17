@@ -56,9 +56,16 @@ const principles = [
 
 export default function PlatformHome() {
   return (
-    <main className="min-h-screen overflow-hidden">
+    <>
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-md bg-blue-700 px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to main content
+      </a>
+      <main id="main-content" className="min-h-screen overflow-hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
-        <header className="flex min-h-24 items-center justify-between gap-6 border-b border-slate-200/80">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 py-6 md:min-h-24">
           <a href="#top" aria-label="TGG HUB home" className="block w-40 shrink-0 sm:w-52">
             <img
               src="/brand/tgg-hub-lockup-light.svg"
@@ -68,12 +75,12 @@ export default function PlatformHome() {
               height="360"
             />
           </a>
-          <nav aria-label="Main navigation" className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a className="transition-colors hover:text-blue-700" href="/portfolio">Portfolio</a>
-            <a className="transition-colors hover:text-blue-700" href="/services">Services</a>
-            <a className="transition-colors hover:text-blue-700" href="/partnerships">Partnerships</a>
-            <a className="transition-colors hover:text-blue-700" href="/resources">Resources</a>
-            <a className="transition-colors hover:text-blue-700" href="#principles">Principles</a>
+          <nav aria-label="Main navigation" className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-600 md:order-none md:w-auto md:gap-8">
+            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/portfolio">Portfolio</a>
+            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/services">Services</a>
+            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/partnerships">Partnerships</a>
+            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/resources">Resources</a>
+            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="#principles">Principles</a>
           </nav>
           <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
             <span className="size-1.5 rounded-full bg-blue-600" />
@@ -213,6 +220,7 @@ export default function PlatformHome() {
           </p>
         </footer>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
