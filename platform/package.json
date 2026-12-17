@@ -18,7 +18,8 @@
     "deploy:preview": "vinext-cloudflare previews deploy",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@vinext/cloudflare": "^1.5.1",
