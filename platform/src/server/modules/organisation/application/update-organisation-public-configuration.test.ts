@@ -7,13 +7,7 @@ import {
 const currentConfiguration = {
   organisationId: "organisation-1",
   homepageSections: [
-    {
-      key: "intro",
-      title: "Introduction",
-      visible: true,
-      position: 0,
-      contentRecordIds: [],
-    },
+    { key: "intro", title: "Introduction", visible: true, position: 0, contentRecordIds: [] },
   ],
   navigationItems: [
     { id: "home", label: "Home", href: "/", visible: true, position: 0 },
@@ -32,13 +26,7 @@ const currentConfiguration = {
 
 const configuration = {
   homepageSections: [
-    {
-      key: "intro",
-      title: "Introduction updated",
-      visible: true,
-      position: 0,
-      contentRecordIds: [],
-    },
+    { key: "intro", title: "Introduction updated", visible: true, position: 0, contentRecordIds: [] },
   ],
   navigationItems: [
     { id: "home", label: "Home", href: "/", visible: true, position: 0 },
@@ -54,16 +42,13 @@ const configuration = {
   ],
 };
 
-function setup(
-  outcome: "updated" | "not_found" | "conflict" = "updated",
-) {
+function setup(outcome: "updated" | "not_found" | "conflict" = "updated") {
   const repository: OrganisationConfigurationWriteRepository = {
     getPublicConfiguration: vi.fn().mockResolvedValue(currentConfiguration),
     updatePublicConfiguration: vi.fn().mockResolvedValue(outcome),
   };
   const authorizer = { canManageOrganisation: vi.fn().mockResolvedValue(true) };
   const now = () => new Date("2026-01-03T00:00:00.000Z");
-
   return { repository, authorizer, now };
 }
 
@@ -99,10 +84,39 @@ describe("updateOrganisationPublicConfiguration", () => {
     });
   });
 
+  it("drops unknown properties instead of persisting them", async () => {
+    const dependencies = setup();
+    const extended = {
+      ...configuration,
+      internalSettings: { secret: "must-not-persist" },
+      navigationItems: [
+        { ...configuration.navigationItems[0], privateFlag: true },
+      ],
+    } as typeof configuration;
+
+    const result = await updateOrganisationPublicConfiguration(
+      {
+        actorId: "admin-1",
+        organisationId: "organisation-1",
+        expectedUpdatedAt: currentConfiguration.updatedAt,
+        configuration: extended,
+      },
+      dependencies,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      configuration: {
+        ...configuration,
+        organisationId: "organisation-1",
+        updatedAt: dependencies.now(),
+      },
+    });
+  });
+
   it("rejects unauthorised actors before reading or writing", async () => {
     const dependencies = setup();
     dependencies.authorizer.canManageOrganisation.mockResolvedValue(false);
-
     await expect(
       updateOrganisationPublicConfiguration(
         {
@@ -114,7 +128,6 @@ describe("updateOrganisationPublicConfiguration", () => {
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "not_authorized" });
-
     expect(dependencies.repository.getPublicConfiguration).not.toHaveBeenCalled();
     expect(dependencies.repository.updatePublicConfiguration).not.toHaveBeenCalled();
   });
@@ -127,7 +140,6 @@ describe("updateOrganisationPublicConfiguration", () => {
         { id: "bad", label: "Bad", href: "javascript:alert(1)", visible: true, position: 0 },
       ],
     };
-
     await expect(
       updateOrganisationPublicConfiguration(
         {
@@ -139,7 +151,6 @@ describe("updateOrganisationPublicConfiguration", () => {
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "invalid_input" });
-
     expect(dependencies.repository.updatePublicConfiguration).not.toHaveBeenCalled();
   });
 
@@ -156,7 +167,6 @@ describe("updateOrganisationPublicConfiguration", () => {
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "conflict" });
-
     expect(dependencies.repository.updatePublicConfiguration).not.toHaveBeenCalled();
   });
 
@@ -166,7 +176,6 @@ describe("updateOrganisationPublicConfiguration", () => {
       ...currentConfiguration,
       organisationId: "different-organisation",
     });
-
     await expect(
       updateOrganisationPublicConfiguration(
         {
@@ -178,7 +187,6 @@ describe("updateOrganisationPublicConfiguration", () => {
         dependencies,
       ),
     ).resolves.toEqual({ ok: false, reason: "not_found" });
-
     expect(dependencies.repository.updatePublicConfiguration).not.toHaveBeenCalled();
   });
 
