@@ -10,6 +10,7 @@ import type {
 } from "../domain/organisation";
 
 type QueryRows<T> = { readonly rows: T[] };
+type DbExecutor = Pick<AppDatabase, "execute">;
 
 function rows<T>(result: unknown): T[] {
   return (result as QueryRows<T>).rows;
@@ -44,15 +45,6 @@ interface OrganisationRow {
 
 const PROFILE_ORGANISATION_KEY = "tgg-hub";
 
-async function getOrganisation(tx: AppDatabase | Parameters<Parameters<AppDatabase["transaction"]>[0]>[0]) {
-  return first<OrganisationRow>(await tx.execute(sql`
-    SELECT id AS "id", created_at AS "createdAt"
-    FROM app.organisations
-    WHERE organisation_key = ${PROFILE_ORGANISATION_KEY}
-    LIMIT 1
-  `));
-}
-
 function toProfileAggregate(row: AggregateRow): OrganisationProfileAggregate {
   return row;
 }
@@ -61,20 +53,8 @@ function toConfigurationAggregate(row: AggregateRow): OrganisationConfigurationA
   return row;
 }
 
-function profileSnapshotToPublic(
-  revision: RevisionRow<OrganisationProfileRevision["snapshot"]>,
-  organisation: OrganisationRow,
-): OrganisationProfile {
-  return {
-    id: organisation.id,
-    ...revision.snapshot,
-    createdAt: organisation.createdAt,
-    updatedAt: revision.createdAt,
-  };
-}
-
 async function loadConfigurationSnapshot(
-  tx: AppDatabase | Parameters<Parameters<AppDatabase["transaction"]>[0]>[0],
+  tx: DbExecutor,
   revisionId: string,
   organisationId: string,
   createdAt: Date,
@@ -459,7 +439,8 @@ export function createOrganisationPersistence(database: AppDatabase) {
         loadConfigurationSnapshot(tx, revisionId, revision.organisationId, revision.createdAt),
       );
       if (!snapshot) return null;
-      return { ...revision, snapshot: { ...snapshot, updatedAt: undefined } };
+      const { updatedAt: _updatedAt, ...configurationSnapshot } = snapshot;
+      return { ...revision, snapshot: configurationSnapshot };
     },
 
     async getPublishedConfiguration(organisationId: string): Promise<OrganisationPublicConfiguration | null> {
