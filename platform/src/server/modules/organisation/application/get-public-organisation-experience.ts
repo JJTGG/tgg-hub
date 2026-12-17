@@ -6,8 +6,10 @@ import {
 } from "../domain/organisation";
 
 export interface OrganisationReadRepository {
-  getProfile(): Promise<unknown>;
-  getPublicConfiguration(organisationId: string): Promise<unknown>;
+  /** Must resolve only the revision referenced by the profile published pointer. */
+  getPublishedProfile(): Promise<unknown>;
+  /** Must resolve only the revision referenced by the configuration published pointer. */
+  getPublishedConfiguration(organisationId: string): Promise<unknown>;
 }
 
 export interface PublicOrganisationExperience {
@@ -43,13 +45,13 @@ export interface PublicOrganisationExperience {
 export async function getPublicOrganisationExperience(
   repository: OrganisationReadRepository,
 ): Promise<PublicOrganisationExperience | null> {
-  const profileValue = await repository.getProfile();
+  const profileValue = await repository.getPublishedProfile();
 
   if (!isValidOrganisationProfile(profileValue)) {
     return null;
   }
 
-  const configurationValue = await repository.getPublicConfiguration(
+  const configurationValue = await repository.getPublishedConfiguration(
     profileValue.id,
   );
 
