@@ -145,8 +145,56 @@ jobs:
       - name: Production build
         run: pnpm run build
 
+  database-integration:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: tgg_hub
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tgg_hub"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/tgg_hub
+      PLATFORM_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/tgg_hub
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations to ephemeral PostgreSQL
+        run: pnpm run db:migrate
+
+      - name: Run PostgreSQL integration tests
+        run: pnpm run test:integration
+
   deploy-preview:
-    needs: validate
+    needs: [validate, database-integration]
     if: github.event_name == 'push' && github.ref == 'refs/heads/development/platform'
     name: Deploy isolated Cloudflare Worker Preview
     runs-on: ubuntu-latest
