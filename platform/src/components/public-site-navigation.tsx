@@ -24,7 +24,7 @@ export function PublicNavigation({
           className={
             item.isCurrent
               ? "font-semibold text-blue-700"
-              : "transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
+              : "transition-colors hover:text-blue-700"
           }
         >
           {item.label}
