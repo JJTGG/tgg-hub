@@ -10,7 +10,10 @@ export interface AdminAuthConfiguration {
   readonly baseURL: string;
 }
 
-export function createAdminAuth(configuration: AdminAuthConfiguration) {
+function createAdminAuthInstance(
+  configuration: AdminAuthConfiguration,
+  allowBootstrapSignup: boolean,
+) {
   if (configuration.secret.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
   }
@@ -32,7 +35,7 @@ export function createAdminAuth(configuration: AdminAuthConfiguration) {
     }),
     emailAndPassword: {
       enabled: true,
-      disableSignUp: true,
+      disableSignUp: !allowBootstrapSignup,
       autoSignIn: false,
       revokeSessionsOnPasswordReset: true,
     },
@@ -65,4 +68,13 @@ export function createAdminAuth(configuration: AdminAuthConfiguration) {
       }),
     ],
   });
+}
+
+/** The signup-enabled instance is only used by the token-gated one-time bootstrap route. */
+export function createAdminAuth(configuration: AdminAuthConfiguration) {
+  return createAdminAuthInstance(configuration, false);
+}
+
+export function createAdminBootstrapAuth(configuration: AdminAuthConfiguration) {
+  return createAdminAuthInstance(configuration, true);
 }

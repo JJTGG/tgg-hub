@@ -42,3 +42,12 @@ export async function connectAuthDatabase(binding: HyperdriveBinding) {
     close: connection.close,
   };
 }
+
+/**
+ * Separate credential path for the one-time Owner bootstrap function.
+ * The database role can execute that function but cannot query or mutate
+ * administrator tables directly.
+ */
+export async function connectBootstrapDatabase(binding: HyperdriveBinding) {
+  return connectAppDatabase(binding);
+}

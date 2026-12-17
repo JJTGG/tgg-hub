@@ -14,7 +14,7 @@ import {
 } from "vitest";
 import { connectAppDatabase, connectAuthDatabase } from "../../../db/connection";
 import { authSchema } from "../../../db/schema";
-import { createAdminAuth } from "../../../auth/admin-auth";
+import { createAdminAuth, createAdminBootstrapAuth } from "../../../auth/admin-auth";
 import { requireAdminPrincipal } from "../../../auth/require-admin";
 import type {
   OrganisationConfigurationRevision,
@@ -559,12 +559,27 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       reason: "not_authorized",
     });
   });
-  it("provisions the first platform Owner once and records the bootstrap audit event", async () => {
+  it("creates the first Owner through the restricted Better Auth bootstrap instance and one-time database function", async () => {
+    if (!authConnection) throw new Error("The auth database connection has not been initialised.");
     await setupDatabase().query("DELETE FROM app.admin_profiles WHERE id = $1", [adminId]);
+
+    const bootstrapAuth = createAdminBootstrapAuth({
+      database: authConnection.db,
+      secret: "integration-only-better-auth-secret-2026",
+      baseURL: "https://platform.integration.test",
+    });
+    const created = await bootstrapAuth.api.signUpEmail({
+      body: {
+        email: `first-owner-${randomUUID()}@example.test`,
+        password: "First-Owner-Integration-Password-2026",
+        name: "Initial Platform Owner",
+      },
+    });
+    expect(created.user.email).toContain("first-owner-");
 
     const result = await setupDatabase().query(
       "SELECT app.bootstrap_first_owner($1, $2) AS admin_profile_id",
-      [seededAuthUserId, "Initial Platform Owner"],
+      [created.user.id, "Initial Platform Owner"],
     );
     const ownerId = result.rows[0]?.admin_profile_id as string;
     expect(ownerId).toMatch(/^[0-9a-f-]{36}$/i);
