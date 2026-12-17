@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { publishOrganisationProfile } from "./publish-organisation-profile";
 
-const aggregate = { organisationId: "org-1", version: 3, draftRevisionId: "rev-3", publishedRevisionId: "rev-2" };
+const aggregate = { organisationId: "org-1", version: 3, draftRevisionId: "rev-3", publishedRevisionId: "rev-2", createdAt: new Date("2026-01-01T00:00:00Z"), updatedAt: new Date("2026-01-02T00:00:00Z") };
 const revision = {
   id: "rev-3", organisationId: "org-1", version: 3,
   snapshot: { name: "TGG HUB", slug: "tgg-hub", tagline: "Independent by design", summary: "Summary", description: "Description", aboutContent: "About" },
