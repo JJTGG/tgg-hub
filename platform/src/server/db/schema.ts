@@ -6,7 +6,6 @@ import {
   index,
   integer,
   jsonb,
-  pgEnum,
   pgSchema,
   text,
   timestamp,
@@ -15,10 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
-  OrganisationConfigurationRevision,
   OrganisationProfileRevision,
-  OrganisationPublicConfiguration,
-  OrganisationProfile,
 } from "../modules/organisation/domain/organisation";
 
 const app = pgSchema("app");
@@ -218,7 +214,7 @@ export const organisationHomepageSections = app.table("organisation_homepage_sec
 export const organisationHomepageSectionContentRecords = app.table("organisation_homepage_section_content_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   sectionId: uuid("section_id").notNull().references(() => organisationHomepageSections.id, { onDelete: "restrict" }),
-  contentRecordId: uuid("content_record_id").notNull(),
+  contentRecordId: text("content_record_id").notNull(),
   position: integer("position").notNull(),
 }, (table) => [
   unique("organisation_homepage_section_content_record_uq").on(table.sectionId, table.contentRecordId),
@@ -270,7 +266,7 @@ export const organisationBrandAssets = app.table("organisation_brand_assets", {
   revisionId: uuid("revision_id").notNull().references(() => organisationSiteConfigurationRevisions.id, { onDelete: "restrict" }),
   assetKey: text("asset_key").notNull(),
   role: text("role").notNull(),
-  mediaAssetId: uuid("media_asset_id").notNull(),
+  mediaAssetId: text("media_asset_id").notNull(),
 }, (table) => [
   unique("organisation_brand_assets_revision_key_uq").on(table.revisionId, table.assetKey),
 ]);
