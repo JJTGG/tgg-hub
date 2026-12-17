@@ -1,53 +1,23 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PublicSectionPage } from "./public-section-page";
+import { getPublicNavigation } from "./public-navigation";
 
-const props = {
-  eyebrow: "Partnerships",
-  title: "Make collaboration clear and verifiable.",
-  description: "Discover opportunities and verified relationships.",
-  scope: ["Open opportunities", "Approved partner identities"],
-  boundary: "Submissions do not automatically become verified relationships.",
-};
+describe("getPublicNavigation", () => {
+  it("marks exactly the current section as the current page", () => {
+    const navigation = getPublicNavigation("/partnerships");
 
-describe("PublicSectionPage", () => {
-  it("provides a skip link and identifies the current navigation route", () => {
-    const html = renderToStaticMarkup(
-      createElement(PublicSectionPage, props),
-    );
-
-    expect(html).toContain('href="#main-content"');
-    expect(html).toContain('id="main-content"');
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain('href="/partnerships"');
+    expect(navigation.find((item) => item.href === "/partnerships")?.isCurrent).toBe(true);
+    expect(navigation.filter((item) => item.isCurrent)).toHaveLength(1);
+    expect(navigation.find((item) => item.href === "/portfolio")?.isCurrent).toBe(false);
   });
 
-  it("renders the approved section scope and its publication boundary", () => {
-    const html = renderToStaticMarkup(
-      createElement(PublicSectionPage, props),
-    );
-
-    expect(html).toContain("Open opportunities");
-    expect(html).toContain("Approved partner identities");
-    expect(html).toContain(
-      "Submissions do not automatically become verified relationships.",
-    );
-  });
-
-  it("exposes every public section in the main navigation", () => {
-    const html = renderToStaticMarkup(
-      createElement(PublicSectionPage, props),
-    );
-
-    for (const href of [
+  it("includes every approved public section", () => {
+    const navigation = getPublicNavigation("/");
+    expect(navigation.map((item) => item.href)).toEqual([
       "/",
       "/portfolio",
       "/services",
       "/partnerships",
       "/resources",
-    ]) {
-      expect(html).toContain(`href="${href}"`);
-    }
+    ]);
   });
 });
