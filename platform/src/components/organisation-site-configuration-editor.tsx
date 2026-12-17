@@ -407,7 +407,7 @@ export function OrganisationSiteConfigurationEditor() {
         published: revision,
       } : current);
       setConfiguration(revision.snapshot);
-      setNotice("Public-site configuration is now published.");
+      setNotice("The configuration revision is published in platform data. The public renderer is not connected yet, so the visible website has not changed.");
     } catch {
       setError("The configuration could not be published. Check the connection and try again.");
     } finally {
@@ -439,7 +439,7 @@ export function OrganisationSiteConfigurationEditor() {
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Organisation</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Public-site configuration</h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-            Control public navigation, homepage section structure, footer links and official channels. These settings are versioned and published independently of the Organisation profile.
+            Maintain public-site configuration as versioned data, independently of the Organisation profile. The current public-site shell still uses static navigation and content; publishing here updates the database revision pointer but does not yet change the visible website.
           </p>
         </div>
         <button type="button" onClick={() => void loadWorkspace()} disabled={busy} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-white disabled:opacity-50">

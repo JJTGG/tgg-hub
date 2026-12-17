@@ -5,7 +5,7 @@ export default function AdminOverviewPage() {
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Workspace</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Administration overview</h1>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-          Manage the public Organisation identity and presentation settings. Each change is saved as a draft and remains private until explicitly published.
+          Manage versioned Organisation data and presentation settings. These administration workflows are implemented; connecting their published data to the public-site renderer is still outstanding.
         </p>
       </div>
 
