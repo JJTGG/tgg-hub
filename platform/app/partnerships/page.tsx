@@ -7,6 +7,7 @@ export default function PartnershipsPage() {
   return (
     <PublicSectionPage
       eyebrow="Partnerships"
+      activePath="/partnerships"
       title="Make collaboration clear and verifiable."
       description="Discover partnership opportunities and distinguish proposed collaboration from relationships that have been verified and approved for publication."
       scope={["Open partnership opportunities", "Partner identities with approved public details", "Verified partnership relationships", "Associated initiatives and scope"]}
