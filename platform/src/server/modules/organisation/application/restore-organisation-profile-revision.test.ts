@@ -28,7 +28,7 @@ describe("restoreOrganisationProfileRevision", () => {
     }, dependencies)).resolves.toEqual({ ok: true, revision: restored, aggregate: nextAggregate });
     expect(dependencies.repository.saveDraft).toHaveBeenCalledWith({
       organisationId: "org-1", expectedVersion: 4, snapshot: source.snapshot,
-      actorId: "admin-2", createdAt: restored.createdAt,
+      actorId: "admin-2", createdAt: restored.createdAt, source: "restore",
     });
     expect(source.id).toBe("historical-1");
     expect(nextAggregate.publishedRevisionId).toBe("published-2");
