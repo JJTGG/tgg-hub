@@ -34,7 +34,7 @@ export async function getOrganisationConfigurationPreview(
 }
 function isAggregate(value: unknown): value is OrganisationConfigurationAggregate {
   return isRecord(value) && isNonEmpty(value.organisationId) && isValidAggregateVersion(value.version) &&
-    isNullableId(value.draftRevisionId) && isNullableId(value.publishedRevisionId);
+    isNullableId(value.draftRevisionId) && isNullableId(value.publishedRevisionId) && isValidDate(value.createdAt) && isValidDate(value.updatedAt);
 }
 function isRevision(value: unknown, organisationId: string): value is OrganisationConfigurationRevision {
   if (!isRecord(value) || value.organisationId !== organisationId || !isNonEmpty(value.id) ||
