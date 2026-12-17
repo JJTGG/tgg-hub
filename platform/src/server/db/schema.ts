@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -123,6 +124,40 @@ export const adminRoleAssignments = app.table("admin_role_assignments", {
   check("admin_role_assignments_module_key_check", sql`length(trim(${table.moduleKey})) > 0`),
 ]);
 
+export const contentRecords = app.table("content_records", {
+  id: text("id").primaryKey(),
+  contentType: text("content_type").notNull(),
+  sourceRecordId: text("source_record_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdByAdminId: uuid("created_by_admin_id").notNull().references(() => adminProfiles.id, { onDelete: "restrict" }),
+}, (table) => [
+  unique("content_records_type_source_uq").on(table.contentType, table.sourceRecordId),
+  check(
+    "content_records_type_check",
+    sql`${table.contentType} in ('portfolio_item', 'service', 'partnership_opportunity', 'resource')`,
+  ),
+]);
+
+export const mediaAssets = app.table("media_assets", {
+  id: text("id").primaryKey(),
+  storageProvider: text("storage_provider").notNull(),
+  objectKey: text("object_key").notNull(),
+  mediaType: text("media_type").notNull(),
+  mimeType: text("mime_type").notNull(),
+  byteSize: bigint("byte_size", { mode: "number" }).notNull(),
+  checksumSha256: text("checksum_sha256"),
+  altText: text("alt_text"),
+  uploadedByAdminId: uuid("uploaded_by_admin_id").notNull().references(() => adminProfiles.id, { onDelete: "restrict" }),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("media_assets_object_key_uidx").on(table.objectKey),
+  check("media_assets_storage_provider_check", sql`${table.storageProvider} = 'cloudflare_r2'`),
+  check("media_assets_media_type_check", sql`${table.mediaType} in ('image', 'video', 'document', 'audio')`),
+  check("media_assets_byte_size_check", sql`${table.byteSize} >= 0`),
+  check("media_assets_status_check", sql`${table.status} in ('active', 'archived')`),
+]);
+
 export const organisations = app.table("organisations", {
   id: uuid("id").primaryKey().defaultRandom(),
   organisationKey: text("organisation_key").notNull(),
@@ -214,7 +249,7 @@ export const organisationHomepageSections = app.table("organisation_homepage_sec
 export const organisationHomepageSectionContentRecords = app.table("organisation_homepage_section_content_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   sectionId: uuid("section_id").notNull().references(() => organisationHomepageSections.id, { onDelete: "restrict" }),
-  contentRecordId: text("content_record_id").notNull(),
+  contentRecordId: text("content_record_id").notNull().references(() => contentRecords.id, { onDelete: "restrict" }),
   position: integer("position").notNull(),
 }, (table) => [
   unique("organisation_homepage_section_content_record_uq").on(table.sectionId, table.contentRecordId),
@@ -266,7 +301,7 @@ export const organisationBrandAssets = app.table("organisation_brand_assets", {
   revisionId: uuid("revision_id").notNull().references(() => organisationSiteConfigurationRevisions.id, { onDelete: "restrict" }),
   assetKey: text("asset_key").notNull(),
   role: text("role").notNull(),
-  mediaAssetId: text("media_asset_id").notNull(),
+  mediaAssetId: text("media_asset_id").notNull().references(() => mediaAssets.id, { onDelete: "restrict" }),
 }, (table) => [
   unique("organisation_brand_assets_revision_key_uq").on(table.revisionId, table.assetKey),
 ]);
@@ -320,6 +355,8 @@ export const outboxEvents = app.table("outbox_events", {
 export const organisationSchema = {
   adminProfiles,
   adminRoleAssignments,
+  contentRecords,
+  mediaAssets,
   organisations,
   organisationProfileRevisions,
   organisationProfiles,
