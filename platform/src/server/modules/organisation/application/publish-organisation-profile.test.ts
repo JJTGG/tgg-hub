@@ -22,6 +22,7 @@ describe("publishOrganisationProfile", () => {
     const dependencies = setup();
     await expect(publishOrganisationProfile({ actorId: "admin-1", revisionId: "rev-3", expectedVersion: 3 }, dependencies))
       .resolves.toEqual({ ok: true, revision });
+    expect(revision.snapshot.slug).toBe("tgg-hub");
     expect(dependencies.repository.publishRevision).toHaveBeenCalledWith({
       organisationId: "org-1", revisionId: "rev-3", expectedVersion: 3, actorId: "admin-1",
     });
