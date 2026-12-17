@@ -215,6 +215,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
       readonly snapshot: OrganisationProfileRevision["snapshot"];
       readonly actorId: string;
       readonly createdAt: Date;
+      readonly source?: "edit" | "restore";
     }) {
       return database.transaction(async (tx) => {
         const aggregate = first<AggregateRow>(await tx.execute(sql`
@@ -277,16 +278,18 @@ export function createOrganisationPersistence(database: AppDatabase) {
         `));
         if (!updated) return { status: "conflict" as const };
 
+        const actionKey = input.source === "restore" ? "organisation.profile.restored_as_draft" : "organisation.profile.draft_saved";
+        const summary = input.source === "restore" ? "Organisation profile restored as a new draft" : "Organisation profile draft saved";
         await tx.execute(sql`
           INSERT INTO app.audit_events
             (actor_admin_id, action_key, target_type, target_id, aggregate_version,
              revision_id, changed_fields, summary)
           VALUES (
-            ${input.actorId}::uuid, 'organisation.profile.draft_saved',
+            ${input.actorId}::uuid, ${actionKey},
             'organisation_profile', ${aggregate.organisationId}::uuid,
             ${nextVersion}, ${revisionId}::uuid,
             ARRAY['name','slug','tagline','summary','description','aboutContent']::text[],
-            'Organisation profile draft saved'
+            ${summary}
           )
         `);
         await tx.execute(sql`
@@ -393,6 +396,8 @@ export function createOrganisationPersistence(database: AppDatabase) {
         `));
         if (!updated) return "conflict";
 
+        const actionKey = input.source === "restore" ? "organisation.site_configuration.restored_as_draft" : "organisation.site_configuration.draft_saved";
+        const summary = input.source === "restore" ? "Organisation site configuration restored as a new draft" : "Organisation site configuration draft saved";
         await tx.execute(sql`
           INSERT INTO app.audit_events
             (actor_admin_id, action_key, target_type, target_id, aggregate_version,
@@ -487,6 +492,7 @@ export function createOrganisationPersistence(database: AppDatabase) {
       readonly snapshot: OrganisationConfigurationRevision["snapshot"];
       readonly actorId: string;
       readonly createdAt: Date;
+      readonly source?: "edit" | "restore";
     }) {
       return database.transaction(async (tx) => {
         const aggregate = first<AggregateRow>(await tx.execute(sql`
@@ -588,11 +594,11 @@ export function createOrganisationPersistence(database: AppDatabase) {
             (actor_admin_id, action_key, target_type, target_id, aggregate_version,
              revision_id, changed_fields, summary)
           VALUES (
-            ${input.actorId}::uuid, 'organisation.site_configuration.draft_saved',
+            ${input.actorId}::uuid, ${actionKey},
             'organisation_site_configuration', ${input.organisationId}::uuid,
             ${nextVersion}, ${revisionId}::uuid,
             ARRAY['homepageSections','navigationItems','footerLinks','officialChannels','brandAssets']::text[],
-            'Organisation site configuration draft saved'
+            ${summary}
           )
         `);
         await tx.execute(sql`
