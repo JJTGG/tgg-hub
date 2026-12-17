@@ -376,7 +376,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
       advanced: {
         useSecureCookies: true,
         database: {
-          generateId: "uuid",
+          generateId: () => crypto.randomUUID(),
         },
       },
       plugins: [
