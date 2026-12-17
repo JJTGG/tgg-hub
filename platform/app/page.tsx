@@ -1,3 +1,5 @@
+import { PublicNavigation } from "../src/components/public-navigation";
+
 const platformAreas = [
   {
     number: "01",
@@ -75,13 +77,9 @@ export default function PlatformHome() {
               height="360"
             />
           </a>
-          <nav aria-label="Main navigation" className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-600 md:order-none md:w-auto md:gap-8">
-            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/portfolio">Portfolio</a>
-            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/services">Services</a>
-            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/partnerships">Partnerships</a>
-            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="/resources">Resources</a>
-            <a className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700" href="#principles">Principles</a>
-          </nav>
+          <div className="order-3 w-full md:order-none md:w-auto">
+            <PublicNavigation activePath="/" includePrinciples />
+          </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
             <span className="size-1.5 rounded-full bg-blue-600" />
             In development
