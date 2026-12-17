@@ -98,3 +98,38 @@ jobs:
 
       - name: Production build
         run: pnpm run build
+
+  deploy-preview:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development/platform'
+    name: Deploy isolated Cloudflare Worker Preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: platform
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: cccccd85413766dd9298d383474eca19
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@v4
+        with:
+          ref: development/platform
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy branch preview
+        run: pnpm run deploy:preview -- --preview-name development-platform
