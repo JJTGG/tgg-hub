@@ -92,7 +92,7 @@ describe("updateOrganisationPublicConfiguration", () => {
       navigationItems: [
         { ...configuration.navigationItems[0], privateFlag: true },
       ],
-    } as typeof configuration;
+    } as unknown as typeof configuration;
 
     const result = await updateOrganisationPublicConfiguration(
       {
