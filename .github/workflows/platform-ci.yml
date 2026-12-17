@@ -132,4 +132,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Deploy branch preview
-        run: pnpm run deploy:preview -- --preview-name development-platform
+        run: pnpm exec vinext-cloudflare previews deploy --preview-name development-platform
