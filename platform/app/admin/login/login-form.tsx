@@ -83,24 +83,23 @@ export function AdminLoginForm() {
         password,
         method: "totp",
       });
-      if (enrollment.error || !isRecord(enrollment.data) ||
-          typeof enrollment.data.totpURI !== "string" ||
-          !Array.isArray(enrollment.data.backupCodes) ||
-          !enrollment.data.backupCodes.every((entry) => typeof entry === "string")) {
+      if (enrollment.error || !enrollment.data || enrollment.data.method !== "totp") {
         await adminAuthClient.signOut();
         setError("Authenticator enrollment could not be started. Contact the platform Owner.");
         return;
       }
 
-      let secret = enrollment.data.totpURI;
+      const totpURI = enrollment.data.totpURI;
+      const recoveryCodes: string[] = enrollment.data.backupCodes;
+      let secret = totpURI;
       try {
-        secret = new URL(enrollment.data.totpURI).searchParams.get("secret") ?? secret;
+        secret = new URL(totpURI).searchParams.get("secret") ?? secret;
       } catch {
         // Keep the URI as a manual fallback when it cannot be parsed.
       }
 
       setTotpSecret(secret);
-      setBackupCodes(enrollment.data.backupCodes as string[]);
+      setBackupCodes(recoveryCodes);
       setBackupCodesSaved(false);
       setPassword("");
       setStage("enroll");

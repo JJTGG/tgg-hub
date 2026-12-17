@@ -590,7 +590,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     ).then((query) => query.rows);
     expect(profile).toMatchObject({
       id: ownerId,
-      auth_user_id: seededAuthUserId,
+      auth_user_id: created.user.id,
       display_name: "Initial Platform Owner",
       status: "active",
     });
