@@ -1,7 +1,8 @@
-import { getPublicNavigation } from "./public-navigation";
+import { PublicNavigation } from "./public-navigation";
 
 type PublicSectionPageProps = {
   eyebrow: string;
+  activePath: string;
   title: string;
   description: string;
   scope: string[];
@@ -10,13 +11,12 @@ type PublicSectionPageProps = {
 
 export function PublicSectionPage({
   eyebrow,
+  activePath,
   title,
   description,
   scope,
   boundary,
 }: PublicSectionPageProps) {
-  const navigation = getPublicNavigation("/" + eyebrow.toLowerCase());
-
   return (
     <>
       <a
@@ -37,22 +37,7 @@ export function PublicSectionPage({
               height="360"
             />
           </a>
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-600">
-            {navigation.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                aria-current={item.isCurrent ? "page" : undefined}
-                className={
-                  item.isCurrent
-                    ? "font-semibold text-blue-700"
-                    : "transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
-                }
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          <PublicNavigation activePath={activePath} />
         </header>
 
         <section className="py-16 sm:py-24">
