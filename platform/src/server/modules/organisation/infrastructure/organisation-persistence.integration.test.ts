@@ -20,13 +20,20 @@ const connectionString = process.env.PLATFORM_TEST_DATABASE_URL;
 const databaseDescribe = connectionString ? describe : describe.skip;
 
 databaseDescribe("Organisation PostgreSQL persistence", () => {
-  let setupClient: Client;
+  let setupClient: Client | null = null;
   let appConnection: Awaited<ReturnType<typeof connectAppDatabase>> | null = null;
   let organisationId = "";
   let adminId = "";
 
   const actorUserId = () => `integration-${randomUUID()}`;
   const timestamp = () => new Date("2026-12-17T10:00:00.000Z");
+
+  function setupDatabase() {
+    if (!setupClient) {
+      throw new Error("The PostgreSQL test connection has not been initialised.");
+    }
+    return setupClient;
+  }
 
   function repositories() {
     if (!appConnection) {
@@ -36,7 +43,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
   }
 
   async function countRows(table: string, where: string, value: string) {
-    const result = await setupClient.query(
+    const result = await setupDatabase().query(
       `SELECT count(*)::int AS count FROM ${table} WHERE ${where} = $1`,
       [value],
     );
@@ -107,7 +114,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
   });
 
   beforeEach(async () => {
-    await setupClient.query(
+    await setupDatabase().query(
       'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user" CASCADE',
     );
 
@@ -115,23 +122,23 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     organisationId = randomUUID();
     adminId = randomUUID();
 
-    await setupClient.query(
+    await setupDatabase().query(
       'INSERT INTO auth."user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)',
       [authUserId, "Integration Administrator", `${authUserId}@example.test`],
     );
-    await setupClient.query(
+    await setupDatabase().query(
       "INSERT INTO app.admin_profiles (id, auth_user_id, display_name, status) VALUES ($1, $2, $3, 'active')",
       [adminId, authUserId, "Integration Administrator"],
     );
-    await setupClient.query(
+    await setupDatabase().query(
       "INSERT INTO app.organisations (id, organisation_key) VALUES ($1, 'tgg-hub')",
       [organisationId],
     );
-    await setupClient.query(
+    await setupDatabase().query(
       "INSERT INTO app.organisation_profiles (organisation_id, version) VALUES ($1, 1)",
       [organisationId],
     );
-    await setupClient.query(
+    await setupDatabase().query(
       "INSERT INTO app.organisation_site_settings (organisation_id, version) VALUES ($1, 1)",
       [organisationId],
     );
@@ -255,7 +262,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   it("persists and publishes a complete relational site-configuration revision", async () => {
     const contentRecordId = `portfolio:${randomUUID()}`;
-    await setupClient.query(
+    await setupDatabase().query(
       "INSERT INTO app.content_records (id, content_type, source_record_id, created_by_admin_id) VALUES ($1, 'portfolio_item', $2, $3)",
       [contentRecordId, randomUUID(), adminId],
     );
