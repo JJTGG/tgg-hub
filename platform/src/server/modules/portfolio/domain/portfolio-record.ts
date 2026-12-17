@@ -1,4 +1,7 @@
-import type { PublicationState } from "../../publication/domain/publication";
+import {
+  isValidPublicationState,
+  type PublicationState,
+} from "../../publication/domain/publication";
 import {
   parsePortfolioLifecycle,
   type PortfolioAttribution,
@@ -66,7 +69,8 @@ export function isValidPortfolioItemIdentity(
     !isNonEmpty(value.slug) ||
     !isNonEmpty(value.summary) ||
     !isNonEmpty(value.description) ||
-    !isNonEmpty(value.attribution)
+    !isNonEmpty(value.attribution) ||
+    !isValidPublicationState(value.publication)
   ) {
     return false;
   }
@@ -74,7 +78,9 @@ export function isValidPortfolioItemIdentity(
   const lifecycleIsValid =
     value.type === "product"
       ? parsePortfolioLifecycle("product", value.lifecycle) !== null
-      : parsePortfolioLifecycle("project", value.lifecycle) !== null;
+      : value.type === "project"
+        ? parsePortfolioLifecycle("project", value.lifecycle) !== null
+        : false;
 
   if (!lifecycleIsValid) {
     return false;
