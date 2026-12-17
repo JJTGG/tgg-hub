@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+<title id="title">TGG HUB primary horizontal lockup v0.3</title>
+<desc id="desc">The accepted open architectural TGG monogram at left, a vertical graphite divider, TGG HUB wordmark with HUB in cobalt blue, and the motto Independent by design. Connected by purpose.</desc>
+<g transform="translate(54 52)"><g fill="none" stroke="#17191C" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M76 25 H168 L227 84 V153 L181 199"/>
+    <path d="M151 232 H28 V73"/>
+  </g>
+  <path d="M28 73 L76 25" fill="none" stroke="#176BCE" stroke-width="9" stroke-linecap="butt"/>
+  <path d="M73 88 H141 M109 88 V117" fill="none" stroke="#17191C" stroke-width="7.5" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M120 117 H109 C93 117 83 128 83 144 C83 161 95 174 111 174 C128 174 139 161 139 144 V141 H120" fill="none" stroke="#17191C" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M189 117 H178 C162 117 152 128 152 144 C152 161 164 174 180 174 C197 174 208 161 208 144 V141 H189" fill="none" stroke="#17191C" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M345 74 V286" stroke="#4B5563" stroke-width="2" opacity=".65"/>
+<g fill="#17191C" transform="translate(405 190) scale(0.05273438 -0.05273438)"><path d="M66 1202H517V0H869V1202H1320V1490H66Z" transform="translate(0.00 0)"/><path d="M797 -20C1179 -20 1453 218 1453 616V812H814V553H1112C1108 391 997 290 800 290C575 290 443 457 443 747C443 1035 582 1200 799 1200C946 1200 1046 1127 1080 1004H1437C1400 1301 1135 1510 793 1510C396 1510 82 1229 82 742C82 271 371 -20 797 -20Z" transform="translate(1363.24 0)"/><path d="M797 -20C1179 -20 1453 218 1453 616V812H814V553H1112C1108 391 997 290 800 290C575 290 443 457 443 747C443 1035 582 1200 799 1200C946 1200 1046 1127 1080 1004H1437C1400 1301 1135 1510 793 1510C396 1510 82 1229 82 742C82 271 371 -20 797 -20Z" transform="translate(2881.49 0)"/></g><g fill="#176BCE" transform="translate(655.0171875 190) scale(0.05273438 -0.05273438)"><path d="M116 0H469V617H1064V0H1416V1490H1064V905H469V1490H116Z" transform="translate(0.00 0)"/><path d="M744 -19C1119 -19 1373 196 1373 529V1490H1020V558C1020 401 909 289 744 289C581 289 469 401 469 558V1490H116V529C116 196 367 -19 744 -19Z" transform="translate(1510.24 0)"/><path d="M116 0H780C1110 0 1297 176 1297 416C1297 632 1141 767 962 774V790C1124 823 1239 941 1239 1112C1239 1337 1067 1490 734 1490H116ZM469 285V647H704C843 647 929 572 929 456C929 350 855 285 697 285ZM469 876V1208H680C802 1208 879 1145 879 1045C879 938 793 876 674 876Z" transform="translate(2976.49 0)"/></g>
+<text x="410" y="251" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="400" letter-spacing=".2" fill="#4B5563">Independent by design. <tspan fill="#176BCE" font-weight="600">Connected</tspan> by purpose.</text>
+</svg>
