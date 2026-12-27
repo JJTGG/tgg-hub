@@ -105,6 +105,11 @@ export default async function ProjectDetailPage({
           <p className="project-detail-hero__summary">
             {project.summary}
           </p>
+          {project.liveUrl && (
+            <a className="button button--secondary" href={project.liveUrl}>
+              Visit {project.name}
+            </a>
+          )}
         </div>
       </section>
 
