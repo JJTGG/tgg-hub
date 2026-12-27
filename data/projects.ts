@@ -44,6 +44,7 @@ export type Project = {
   featured?: boolean;
   logo?: string;
   coverImage?: string;
+  liveUrl?: string;
   detail?: ProjectDetail;
 };
 
@@ -82,10 +83,28 @@ export const PROJECTS: Project[] = [
     name: "Agoré",
     mark: "AG",
     summary:
-      "The first version of Agoré is complete. Its product description and public destination need to be verified before a fuller public presentation.",
+      "A social platform for adults aged 18 and over, built around people, public content and private communication.",
     relationship: "built",
-    status: "completed",
-    categories: ["Product"]
+    status: "available",
+    categories: ["Product"],
+    featured: true,
+    liveUrl: "https://agore.vercel.app/",
+    detail: {
+      introduction:
+        "Agoré is a place to gather, connect and communicate. The platform is available publicly and is being refined through feedback and real-world use.",
+      sections: [
+        {
+          heading: "People and conversations",
+          body:
+            "Discover people, share posts, follow accounts, and continue conversations through direct messages and groups."
+        },
+        {
+          heading: "An independent social space",
+          body:
+            "Agoré operates as an independent product with its own community guidelines, privacy policy and development lifecycle."
+        }
+      ]
+    }
   },
   {
     id: "trading-tools",
@@ -301,6 +320,12 @@ function validateProjects(projects: readonly Project[]): void {
       throw new Error(`Project has no categories: ${project.id}`);
     }
 
+    if (project.liveUrl) {
+      const url = new URL(project.liveUrl);
+      if (url.protocol !== "https:" || url.username || url.password) {
+        throw new Error(`Invalid live URL for project: ${project.id}`);
+      }
+    }
     ids.add(project.id);
     slugs.add(project.slug);
   }
