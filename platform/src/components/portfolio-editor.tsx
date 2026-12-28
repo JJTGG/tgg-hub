@@ -1,7 +1,7 @@
 "use client";
 import { useEffect,useState,type FormEvent } from "react";
 import { portfolioAttributions,productLifecycles,projectLifecycles,type PortfolioItemType } from "@/src/server/modules/portfolio/domain/portfolio-item";
-import { attributionLabels,classificationGroups,emptyPortfolioSnapshot,lifecycleLabel,parsePortfolioSnapshot,type PortfolioSnapshot } from "@/src/server/modules/portfolio/domain/portfolio-snapshot";
+import { attributionLabels,classificationGroups,emptyPortfolioSnapshot,isRecord,isUuid,lifecycleLabel,parsePortfolioSnapshot,type PortfolioSnapshot } from "@/src/server/modules/portfolio/domain/portfolio-snapshot";
 import type { PortfolioWorkspace } from "@/src/server/modules/portfolio/infrastructure/portfolio-persistence";
 
 type FormValues=Record<string,string>;
@@ -43,20 +43,26 @@ export function PortfolioEditor(){
   const update=(key:string,value:string)=>setForm(f=>({...f,[key]:value}));
   async function request(url:string, body?:unknown){
     const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...(body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
-    const value=await response.json();
-    if(!response.ok) throw new Error(value.error==="conflict"?"This record changed. Reload the workspace before editing.":value.error==="slug_conflict"?"That URL belongs to another record. Choose a different slug.":value.error==="not_authorized"?"You do not have permission for this action.":"The Portfolio request could not be completed.");
+    const value:unknown=await response.json();
+    const reason=isRecord(value)?value.error:undefined;
+    if(!response.ok) throw new Error(reason==="conflict"?"This record changed. Reload the workspace before editing.":reason==="slug_conflict"?"That URL belongs to another record. Choose a different slug.":reason==="not_authorized"?"You do not have permission for this action.":"The Portfolio request could not be completed.");
+    if(!isRecord(value))throw new Error("Invalid Portfolio response.");
     return value;
   }
   async function refresh(p=page){
     const value=await request("/api/admin/portfolio?page="+p);
-    setItems(value.items);setPage(p);setCanPublish(value.canPublish);setSeedCount(value.seedCount);
+    if(!Array.isArray(value.items)||typeof value.canPublish!=="boolean"||typeof value.seedCount!=="number"||
+       !value.items.every(item=>isRecord(item)&&isUuid(item.id)&&typeof item.name==="string"&&typeof item.slug==="string"&&typeof item.type==="string"&&typeof item.status==="string"))throw new Error("Invalid Portfolio list response.");
+    setItems(value.items as Row[]);setPage(p);setCanPublish(value.canPublish);setSeedCount(value.seedCount);
   }
   async function open(id:string){
     const value=await request("/api/admin/portfolio?id="+encodeURIComponent(id));
-    const w:PortfolioWorkspace=value.workspace;
+    if(!isRecord(value.workspace)||!isRecord(value.workspace.aggregate)||!Array.isArray(value.workspace.history)||typeof value.canPublish!=="boolean")throw new Error("Invalid Portfolio workspace response.");
+    const w=value.workspace as unknown as PortfolioWorkspace;
     const source=w.draft??w.published;
-    if(!source) throw new Error("The record has no usable revision.");
-    setWorkspace(w);setCanPublish(value.canPublish);setForm(toForm(source.snapshot));
+    const snapshot=parsePortfolioSnapshot(source?.snapshot);
+    if(!snapshot) throw new Error("The record has no usable revision.");
+    setWorkspace(w);setCanPublish(value.canPublish);setForm(toForm(snapshot));
   }
   async function perform(work:()=>Promise<void>){
     setBusy(true);setError("");setNotice("");
@@ -70,6 +76,7 @@ export function PortfolioEditor(){
     if(!snapshot){setError("Complete the required fields, select a valid lifecycle and use safe HTTPS links. Check destination formatting (label | URL).");return;}
     await perform(async()=>{
       const result=await request("/api/admin/portfolio",workspace?{action:"save",id:workspace.aggregate.id,expectedVersion:workspace.aggregate.version,snapshot}:{action:"create",snapshot});
+      if(!isUuid(result.id))throw new Error("Invalid saved Portfolio record.");
       await refresh();await open(result.id);setNotice("Draft saved. The public version has not changed.");
     });
   }
@@ -95,7 +102,7 @@ export function PortfolioEditor(){
     {notice?<p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>:null}
     {canPublish?<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
       <div><p className="font-semibold text-slate-900">Initial catalogue</p><p className="text-sm text-slate-600">{seedCount} reviewed content candidates. Import creates private drafts; existing imports are not overwritten.</p></div>
-      <button className={buttonClass} disabled={busy} onClick={()=>{if(window.confirm("Import the catalogue as private drafts?"))void perform(async()=>{const r=await request("/api/admin/portfolio",{action:"import"});await refresh(1);setNotice(r.imported+" drafts imported; "+r.existing+" already imported.");});}}>Import catalogue drafts</button>
+      <button className={buttonClass} disabled={busy} onClick={()=>{if(window.confirm("Import the catalogue as private drafts?"))void perform(async()=>{const r=await request("/api/admin/portfolio",{action:"import"});await refresh(1);if(typeof r.imported!=="number"||typeof r.existing!=="number")throw new Error("Invalid import response.");setNotice(r.imported+" drafts imported; "+r.existing+" already imported.");});}}>Import catalogue drafts</button>
     </div>:null}
     <div className="mt-6 grid gap-6 xl:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
