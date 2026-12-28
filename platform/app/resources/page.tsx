@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
 import { PublicSectionPage } from "../../src/components/public-section-page";
-
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = { title: "Resources" };
-
-export default function ResourcesPage() {
-  return (
-    <PublicSectionPage
-      eyebrow="Resources"
-      activePath="/resources"
-      title="Documentation and useful material, with context."
-      description="Find publications and documentation with clear authorship, source, classification, and publication history."
-      scope={["Documentation and guides", "Articles and publications", "Authorship and source attribution", "Publication status and revision history"]}
-      boundary="The resource library is not populated yet. External material will retain source attribution and applicable licensing information; unpublished or restricted material will not be exposed."
-    />
-  );
+export const dynamic="force-dynamic";
+export const metadata:Metadata={title:"Resources",description:"Explore TGG HUB documentation, engineering work and published resources."};
+export default function ResourcesPage(){
+  return <PublicSectionPage eyebrow="Resources" activePath="/resources" title="Knowledge worth sharing." description="A place for technical documentation, guides, research and practical material from TGG HUB's work." sectionTitle="Discover available material" entries={[
+    {title:"Product documentation",description:"Explore our portfolio for product-specific documentation and official access links.",href:"/portfolio?type=product",linkLabel:"Explore products"},
+    {title:"Engineering work",description:"Find project objectives, implementation details and links to published repositories or evidence.",href:"/portfolio?type=project",linkLabel:"Explore projects"},
+  ]} note="The independent resource library is not published yet." action={{title:"Looking for something specific?",description:"Contact us if you need information about an initiative or resource.",href:"/contact",label:"Ask a question"}}/>;
 }

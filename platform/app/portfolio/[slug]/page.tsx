@@ -22,12 +22,12 @@ export default async function PortfolioDetailPage({params}:{params:Promise<{slug
   if(result.available&&!result.data)notFound();
   if(result.data&&result.data.canonicalSlug!==slug)permanentRedirect("/portfolio/"+result.data.canonicalSlug);
   const item=result.data?.snapshot;
-  return <><SkipToContent/><div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
+  return <><SkipToContent/><div className="public-shell">
     <PublicSiteHeader activePath="/portfolio" site={site}/>
-    <main id="main-content" className="min-h-screen py-10 sm:py-16">
-      <a href="/portfolio" className="text-sm font-semibold text-blue-700 hover:underline">← Portfolio</a>
+    <main id="main-content" className="py-8 sm:py-14">
+      <a href="/portfolio" className="public-text-link">← Portfolio</a>
       {!item?<div className="mt-6 rounded-xl border border-slate-200 p-6"><h1 className="text-2xl font-semibold">Portfolio temporarily unavailable</h1><p className="mt-2 text-slate-600">Published content could not be loaded. Please try again later.</p></div>:<>
-        <header className="mt-8 max-w-4xl"><div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-semibold text-blue-700">{lifecycleLabel(item.type)}</span><span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{lifecycleLabel(item.lifecycle)}</span></div><h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-950 sm:text-6xl">{item.name}</h1><p className="mt-5 text-lg leading-8 text-slate-600">{item.summary}</p></header>
+        <header className="public-page-intro !pt-7"><div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-semibold text-blue-700">{lifecycleLabel(item.type)}</span><span className="border border-slate-300 px-3 py-1 text-slate-700">{lifecycleLabel(item.lifecycle)}</span></div><h1 className="mt-4">{item.name}</h1><p className="mt-5 text-lg leading-8 text-slate-600">{item.summary}</p></header>
         <div className="mt-9 grid gap-8 border-t border-slate-200 pt-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-8"><TextSection title="Overview" content={item.description}/>
           {item.type==="product"?<>
@@ -35,8 +35,8 @@ export default async function PortfolioDetailPage({params}:{params:Promise<{slug
           </>:<>
             <TextSection title="Background" content={item.details.background}/><TextList title="Objectives" values={item.details.objectives}/><TextSection title="Scope" content={item.details.scope}/><TextSection title="TGG HUB's role" content={item.details.tggHubRole}/><TextList title="Technologies" values={item.details.technologies}/><TextSection title="Implementation" content={item.details.implementation}/><TextSection title="Demonstrated functionality" content={item.details.demonstratedFunctionality}/><TextSection title="Outcomes" content={item.details.outcomes}/><Links title="Evidence" values={item.details.evidence}/>
           </>}</div>
-          <aside className="space-y-6"><div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Attribution</h2><p className="mt-2 text-sm font-medium text-blue-700">{attributionLabels[item.attribution]}</p><p className="mt-3 text-sm leading-6 text-slate-600">{item.attributionStatement}</p></div>
-          {item.destinations.length?<div className="rounded-2xl border border-slate-200 p-5"><h2 className="font-semibold">Destinations</h2><ul className="mt-3 space-y-3">{item.destinations.map((d,i)=><li key={i}><a href={d.href} className="break-words text-sm font-semibold text-blue-700 hover:underline">{d.label} ↗</a></li>)}</ul></div>:null}
+          <aside className="space-y-6"><div className="border border-slate-300 bg-white p-5"><h2 className="font-semibold">Attribution</h2><p className="mt-2 text-sm font-medium text-blue-700">{attributionLabels[item.attribution]}</p><p className="mt-3 text-sm leading-6 text-slate-600">{item.attributionStatement}</p></div>
+          {item.destinations.length?<div className="border border-slate-300 p-5"><h2 className="font-semibold">Destinations</h2><ul className="mt-3 space-y-3">{item.destinations.map((d,i)=><li key={i}><a href={d.href} className="break-words text-sm font-semibold text-blue-700 hover:underline">{d.label} ↗</a></li>)}</ul></div>:null}
           {classificationGroups.map(group=>item[group].length?<div key={group}><h2 className="text-sm font-semibold">{lifecycleLabel(group)}</h2><div className="mt-2 flex flex-wrap gap-2">{item[group].map(term=><a key={term} href={"/portfolio?"+new URLSearchParams({[group]:term}).toString()} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 hover:border-blue-400">{term}</a>)}</div></div>:null)}</aside>
         </div>
       </>}

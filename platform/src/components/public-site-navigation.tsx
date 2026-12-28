@@ -1,3 +1,6 @@
+"use client";
+
+import { useRef, type KeyboardEvent } from "react";
 import { getPublicNavigation } from "./public-navigation";
 
 type PublicNavigationProps = {
@@ -6,42 +9,40 @@ type PublicNavigationProps = {
   publishedItems?: readonly { readonly href: string; readonly label: string }[];
 };
 
-export function PublicNavigation({
-  activePath,
-  includePrinciples = false,
-  publishedItems,
-}: PublicNavigationProps) {
-  const navigation = getPublicNavigation(activePath, publishedItems);
+export function PublicNavigation({ activePath, includePrinciples = false, publishedItems }: PublicNavigationProps) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const toggle = useRef<HTMLElement>(null);
+  const items = getPublicNavigation(activePath, publishedItems);
+  const navigation = includePrinciples ? [...items, { href: "#principles", label: "Principles", isCurrent: false }] : items;
+  if (!navigation.length) return null;
 
-  if (navigation.length === 0 && !includePrinciples) return null;
+  function closeMenu() {
+    if (menu.current) menu.current.open = false;
+  }
+  function handleKey(event: KeyboardEvent<HTMLDetailsElement>) {
+    if (event.key === "Escape" && menu.current?.open) {
+      event.preventDefault();
+      closeMenu();
+      toggle.current?.focus();
+    }
+  }
+
+  const links = navigation.map((item, index) => (
+    <a key={index + ":" + item.href} href={item.href}
+      aria-current={item.isCurrent ? "page" : undefined}
+      className={item.href === "/contact" ? "public-nav-contact" : undefined}
+      onClick={closeMenu}>{item.label}</a>
+  ));
 
   return (
-    <nav
-      aria-label="Main navigation"
-      className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-600"
-    >
-      {navigation.map((item, index) => (
-        <a
-          key={`${index}:${item.href}`}
-          href={item.href}
-          aria-current={item.isCurrent ? "page" : undefined}
-          className={
-            item.isCurrent
-              ? "font-semibold text-blue-700"
-              : "transition-colors hover:text-blue-700"
-          }
-        >
-          {item.label}
-        </a>
-      ))}
-      {includePrinciples ? (
-        <a
-          href="#principles"
-          className="transition-colors hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
-        >
-          Principles
-        </a>
-      ) : null}
-    </nav>
+    <>
+      <nav aria-label="Main navigation" className="public-nav-desktop">{links}</nav>
+      <details key={activePath} ref={menu} onKeyDown={handleKey} className="public-nav-mobile">
+        <summary ref={toggle} className="public-menu-toggle" aria-label="Toggle main navigation">
+          <span>Menu</span><span aria-hidden="true" className="public-menu-icon"><i/><i/></span>
+        </summary>
+        <nav aria-label="Main navigation" className="public-mobile-links">{links}</nav>
+      </details>
+    </>
   );
 }

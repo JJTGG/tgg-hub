@@ -4,8 +4,8 @@ type BuiltInSection = "platform-areas" | "principles" | "about";
 export type HomepageSection = { readonly key: BuiltInSection; readonly title: string };
 
 const scaffoldSections: readonly HomepageSection[] = [
-  { key: "platform-areas", title: "One place to discover what connects." },
-  { key: "principles", title: "Connection without centralisation." },
+  { key: "platform-areas", title: "Explore TGG HUB" },
+  { key: "principles", title: "Independent by design" },
 ];
 
 /** Only supported renderers consume configuration; content references are never exposed. */

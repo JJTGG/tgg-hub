@@ -3,11 +3,13 @@ import { getPublicNavigation } from "./public-navigation";
 
 describe("getPublicNavigation", () => {
   it.each([
-    ["/", "Overview"],
+    ["/", "Home"],
     ["/portfolio", "Portfolio"],
     ["/services", "Services"],
     ["/partnerships", "Partnerships"],
     ["/resources", "Resources"],
+    ["/about", "About"],
+    ["/contact", "Contact"],
   ])("marks %s as the current page", (path) => {
     const navigation = getPublicNavigation(path);
     const current = navigation.filter((item) => item.isCurrent);
@@ -29,6 +31,8 @@ describe("getPublicNavigation", () => {
       "/services",
       "/partnerships",
       "/resources",
+      "/about",
+      "/contact",
     ]);
   });
 });

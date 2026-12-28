@@ -5,11 +5,13 @@ export type PublicNavigationItem = {
 };
 
 const publicSections = [
-  { href: "/", label: "Overview" },
+  { href: "/", label: "Home" },
   { href: "/portfolio", label: "Portfolio" },
   { href: "/services", label: "Services" },
   { href: "/partnerships", label: "Partnerships" },
   { href: "/resources", label: "Resources" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
 ] as const;
 
 export function getPublicNavigation(
