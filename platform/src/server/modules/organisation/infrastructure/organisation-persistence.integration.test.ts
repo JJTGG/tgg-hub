@@ -21,6 +21,9 @@ import type {
   OrganisationProfileRevision,
 } from "../domain/organisation";
 import { getPublicOrganisationSite } from "../application/get-public-organisation-experience";
+import { createPortfolioPersistence } from "../../portfolio/infrastructure/portfolio-persistence";
+import { getPortfolioSeed } from "../../portfolio/application/portfolio-seed";
+import { parsePortfolioQuery } from "../../portfolio/application/portfolio-discovery";
 import { createOrganisationPersistence } from "./organisation-persistence";
 import { createOrganisationAuthorizer } from "../../../auth/organisation-authorization";
 import { updateOrganisationProfile } from "../application/update-organisation-profile";
@@ -179,6 +182,62 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   afterAll(async () => {
     await setupClient?.end();
+  });
+
+  it("persists separate portfolio revisions, isolates drafts, supports filtering and historic slugs", async () => {
+    const repo=createPortfolioPersistence(appConnection!.db);
+    const seed=getPortfolioSeed()[0].snapshot;
+    const created=await repo.createDraft(seed,adminId,"integration:agore");
+    expect(created.ok).toBe(true);
+    if(!created.ok)throw new Error("Draft creation failed");
+    expect(await repo.createDraft(seed,adminId,"integration:agore")).toEqual({ok:false,reason:"already_imported"});
+    expect((await repo.listPublic(parsePortfolioQuery({}))).total).toBe(0);
+    expect(await repo.publicDetail(seed.slug)).toBeNull();
+    const draft=await repo.workspace(created.id,adminId);
+    expect(draft?.draft?.snapshot).toEqual(seed);
+    const rev=draft!.draft!.id;
+    expect((await repo.publish(created.id,created.version,rev,adminId)).ok).toBe(true);
+    const publicResult=await repo.listPublic(parsePortfolioQuery({q:"Agoré",type:["product"],categories:["Social","Nonexistent"]}));
+    expect(publicResult.total).toBe(1);expect(publicResult.items[0]?.name).toBe("Agoré");
+    expect((await repo.listPublic(parsePortfolioQuery({type:"project",categories:"Social"}))).total).toBe(0);
+    const publicItem=await repo.publicDetail(seed.slug);
+    expect(publicItem?.snapshot).toEqual(seed);
+    expect(JSON.stringify(publicItem)).not.toContain(created.id);
+    expect(JSON.stringify(publicItem)).not.toContain(adminId);
+    expect((await repo.saveDraft(created.id,1,{...seed,name:"Stale"},adminId))).toEqual({ok:false,reason:"conflict"});
+    const next=await repo.saveDraft(created.id,2,{...seed,name:"Revised public name",slug:"agore-revised"},adminId);
+    expect(next.ok).toBe(true);
+    expect((await repo.publicDetail(seed.slug))?.snapshot.name).toBe(seed.name);
+    expect(await repo.publicDetail("agore-revised")).toBeNull();
+    const nextDraft=await repo.workspace(created.id,adminId);
+    expect((await repo.publish(created.id,3,nextDraft!.draft!.id,adminId)).ok).toBe(true);
+    expect((await repo.publicDetail(seed.slug))?.canonicalSlug).toBe("agore-revised");
+    const conflicting=await repo.createDraft(seed,adminId);
+    if(!conflicting.ok)throw new Error("Second draft creation failed");
+    const conflictDraft=await repo.workspace(conflicting.id,adminId);
+    expect(await repo.publish(conflicting.id,1,conflictDraft!.draft!.id,adminId)).toEqual({ok:false,reason:"slug_conflict"});
+    expect((await repo.withdraw(created.id,4,"unpublished",adminId)).ok).toBe(true);
+    expect(await repo.publicDetail(seed.slug)).toBeNull();
+    expect((await repo.listPublic(parsePortfolioQuery({}))).total).toBe(0);
+    expect((await repo.restoreDraft(created.id,5,rev,adminId)).ok).toBe(true);
+    expect((await repo.workspace(created.id,adminId))?.draft?.snapshot).toEqual(seed);
+    expect(await repo.publicDetail(seed.slug)).toBeNull();
+    expect(await countRows("app.audit_events","target_id",created.id)).toBeGreaterThan(5);
+  });
+
+  it("imports all 18 reviewed portfolio candidates as private drafts with type-specific details",async()=>{
+    const repo=createPortfolioPersistence(appConnection!.db);
+    const seed=getPortfolioSeed();
+    for(const item of seed)expect((await repo.createDraft(item.snapshot,adminId,item.seedKey)).ok).toBe(true);
+    const list=await repo.listAdmin();
+    expect(list).toHaveLength(seed.length);
+    expect(list.every(item=>item.status==="draft"&&item.publishedRevisionId===null)).toBe(true);
+    expect((await repo.listPublic(parsePortfolioQuery({}))).total).toBe(0);
+    const privilege=await setupDatabase().query(`SELECT
+      has_table_privilege('tgg_hub_app_runtime','app.portfolio_revisions','INSERT') AS can_insert,
+      has_table_privilege('tgg_hub_app_runtime','app.portfolio_revisions','UPDATE') AS can_update,
+      has_table_privilege('tgg_hub_app_runtime','app.portfolio_items','DELETE') AS can_delete`);
+    expect(privilege.rows[0]).toEqual({can_insert:true,can_update:false,can_delete:false});
   });
 
   it("saves a profile draft without changing the published pointer and records audit/outbox events", async () => {

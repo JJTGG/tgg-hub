@@ -134,6 +134,9 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
           <a href="/admin/organisation/site-configuration" aria-current={pathname === "/admin/organisation/site-configuration" ? "page" : undefined} className={pathname === "/admin/organisation/site-configuration" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>
             Site configuration
           </a>
+          {(principal.grants.some(grant => (grant.moduleKey === "platform" || grant.moduleKey === "portfolio") && ["owner","administrator","editor"].includes(grant.role))) ? (
+            <a href="/admin/portfolio" aria-current={pathname === "/admin/portfolio" ? "page" : undefined} className={pathname === "/admin/portfolio" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Portfolio</a>
+          ) : null}
         </nav>
         <main className="min-w-0">{children}</main>
       </div>

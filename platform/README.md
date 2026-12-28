@@ -39,7 +39,7 @@ Live database connectivity, first-Owner provisioning, TOTP enrolment and the pro
 
 - Publication eligibility fails closed unless a record is explicitly published and has a non-empty published-revision pointer. Lifecycle remains independent from publication.
 - Portfolio lifecycle vocabularies are separate for Products and Projects. Attribution values are represented as a stable domain vocabulary.
-- Organisation and administration database schema, migrations and repositories are implemented. Portfolio-specific persistence, public API, and other module implementation remain pending.
+- Organisation and administration database schema, migrations and repositories are implemented. Portfolio persistence, admin draft/publication workflow, public list/detail pages and conventional PostgreSQL search/filtering are implemented. An initial 18-record catalogue is prepared for authenticated draft import. The public API, shared taxonomy/relationships/media, and other module implementation remain pending.
 
 ## Validation
 

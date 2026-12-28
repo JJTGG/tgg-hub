@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { connectAppDatabase, connectAuthDatabase } from "../db/connection";
+import { connectAppDatabase, connectAuthDatabase, type AppDatabase } from "../db/connection";
 import { createAdminAuth } from "./admin-auth";
 import { requireAdminPrincipal } from "./require-admin";
 import { createOrganisationAuthorizer } from "./organisation-authorization";
@@ -12,6 +12,7 @@ type AuthenticatedPrincipal = Extract<
 
 export interface OrganisationAdminContext {
   readonly principal: AuthenticatedPrincipal;
+  readonly database: AppDatabase;
   readonly authorizer: ReturnType<typeof createOrganisationAuthorizer>;
   readonly persistence: ReturnType<typeof createOrganisationPersistence>;
 }
@@ -144,6 +145,7 @@ export async function withOrganisationAdmin(
 
     return await operation({
       principal,
+      database: appConnection.db,
       authorizer: createOrganisationAuthorizer(appConnection.db),
       persistence: createOrganisationPersistence(appConnection.db),
     });

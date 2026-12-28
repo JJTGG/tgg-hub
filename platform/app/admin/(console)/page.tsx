@@ -5,7 +5,7 @@ export default function AdminOverviewPage() {
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Workspace</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Administration overview</h1>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-          Manage versioned Organisation data and presentation settings. These administration workflows are implemented; connecting their published data to the public-site renderer is still outstanding.
+          Manage the Organisation, public presentation and Portfolio through draft-first publication workflows.
         </p>
       </div>
 
@@ -32,6 +32,11 @@ export default function AdminOverviewPage() {
             Manage navigation, homepage sections, footer links and official channels separately from the Organisation profile.
           </p>
           <p className="mt-6 text-xs font-semibold text-blue-700">Open configuration workspace</p>
+        </a>
+        <a href="/admin/portfolio" className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-300 hover:shadow-lg hover:shadow-slate-200/60">
+          <h2 className="text-xl font-semibold text-slate-950">Portfolio</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Manage Products and Projects, preview drafts and publish approved revisions.</p>
+          <p className="mt-6 text-xs font-semibold text-blue-700">Open Portfolio workspace</p>
         </a>
       </div>
     </section>
