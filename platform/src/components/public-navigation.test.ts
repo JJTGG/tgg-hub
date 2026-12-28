@@ -32,3 +32,22 @@ describe("getPublicNavigation", () => {
     ]);
   });
 });
+
+describe("published navigation", () => {
+  it("uses the published order and labels, not the scaffold", () => {
+    expect(getPublicNavigation("/resources", [
+      { href: "/resources", label: "Knowledge" },
+      { href: "/", label: "Start" },
+    ])).toEqual([
+      { href: "/resources", label: "Knowledge", isCurrent: true },
+      { href: "/", label: "Start", isCurrent: false },
+    ]);
+  });
+  it("honours explicitly empty navigation", () => {
+    expect(getPublicNavigation("/", [])).toEqual([]);
+  });
+  it("marks at most one duplicate destination current", () => {
+    const links = [{ href: "/", label: "First" }, { href: "/", label: "Second" }];
+    expect(getPublicNavigation("/", links).map((link) => link.isCurrent)).toEqual([true, false]);
+  });
+});

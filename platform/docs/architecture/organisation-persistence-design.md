@@ -1,6 +1,6 @@
 # Organisation Persistence Design
 
-**Status:** Organisation persistence, private admin workflows and first-Owner bootstrap implemented; development-only migrations applied; Cloudflare Hyperdrive and secret handoff pending  
+**Status:** Organisation persistence, private admin workflows and first-Owner bootstrap implemented; development-only migrations applied; development Worker bindings configured; published public-page renderer implemented; first Owner provision and live authentication verification pending  
 **Scope:** Organisation profile, public-site configuration, revision history, concurrency and audit transactions  
 **Target:** `development/platform`
 
@@ -194,19 +194,19 @@ Organisation Profile and public-site configuration use draft-first, explicit pub
 
 ## 8. Implementation sequence and remaining work
 
-**Implemented:** draft-first domain/application contracts; integer aggregate versions; immutable revision and publication use cases; permission-checked and audited draft preview; restore-as-new-draft use cases; audit/outbox persistence; Drizzle schema and five migrations; development database seed; separated app, auth and bootstrap roles; Better Auth email/password and TOTP configuration; MFA-gated administrator principal resolution; Owner/Administrator/Editor permission checks; authenticated Organisation draft/publish APIs; private profile and site-configuration editors; one-time first-Owner bootstrap function and token-gated provisioning endpoint; first-login TOTP enrolment UI with recovery-code acknowledgement.
+**Implemented:** draft-first domain/application contracts; integer aggregate versions; immutable revision and publication use cases; permission-checked and audited draft preview; restore-as-new-draft use cases; audit/outbox persistence; Drizzle schema and five migrations; development database seed; separated app, auth and bootstrap roles; Better Auth email/password and TOTP configuration; MFA-gated administrator principal resolution; Owner/Administrator/Editor permission checks; authenticated Organisation draft/publish APIs; private profile and site-configuration editors; one-time first-Owner bootstrap function and token-gated provisioning endpoint; first-login TOTP enrolment UI with recovery-code acknowledgement; independent published profile/configuration read model and public-page rendering.
 
 **Remaining:**
-1. Configure three Cloudflare Hyperdrive bindings and the required Worker secrets/variables for the development preview: HYPERDRIVE_APP, HYPERDRIVE_AUTH, HYPERDRIVE_BOOTSTRAP, BETTER_AUTH_SECRET, BETTER_AUTH_URL, and the temporary ADMIN_BOOTSTRAP_TOKEN.
-2. Verify live Cloudflare Worker-to-Neon connectivity, run the one-time first-Owner provisioning operation, then remove ADMIN_BOOTSTRAP_TOKEN and the bootstrap Hyperdrive binding. No Owner account has been created yet; the development admin_profiles and admin_role_assignments tables remain empty.
+1. Verify live Cloudflare Worker-to-Neon connectivity and the deployed public renderer once reviewed content is published.
+2. Run the one-time first-Owner provisioning operation, then remove ADMIN_BOOTSTRAP_TOKEN and the bootstrap Hyperdrive binding. No Owner account has been created yet; the development admin_profiles and admin_role_assignments tables remain empty.
 3. Complete a real deployed TOTP enrolment and sign-in challenge test. CI verifies Better Auth database account creation, disabled ordinary signup, MFA gating and builds the TOTP enrolment/challenge UI; it does not substitute for the deployed end-to-end authenticator test.
-4. Connect the published Organisation profile and site-configuration projections to the public page renderer and public API. The existing public-site shell remains static; publishing through the admin APIs currently advances the database pointers but does not yet change visible public pages.
+4. Implement the versioned public API under /api/v1 with the approved API contracts and security controls; it is not part of the page renderer. Connect referenced module records and approved brand asset delivery as their implementation becomes available.
 5. Add historical revision browsing/restoration controls and the media-library upload lifecycle; brand-asset references are currently preserved read-only in the configuration editor.
 6. Define a global cross-module slug registry and case-folding rule before additional modules expose overlapping routes.
 
 No production migration, production database mutation or production routing change is authorised by this design. Development-only database provisioning and migrations are tracked in the implementation status below.
 
-## 9. Development implementation status — 17 December 2026
+## 9. Development implementation status
 
 The initial PostgreSQL schema and five follow-up migrations are recorded in the Drizzle journal and applied to the Neon development branch only. The Drizzle migration ledger records all six migration files. Migration 0003 begins restricting administrator-table write privileges; migration 0004 installs the one-time first-Owner function; migration 0005 enforces the final app/auth/bootstrap role boundary, including revoking INSERT, UPDATE and DELETE from the app runtime on administrator tables. The default Neon branch and production website remain untouched.
 
@@ -227,5 +227,12 @@ Two persistence defects were corrected from database-backed tests: section IDs a
 
 The Neon development branch was separately checked using each runtime identity after migration 0005. The app runtime can select but cannot insert, update or delete administrator profiles or role assignments and cannot execute the bootstrap function. The auth runtime can use auth but cannot use app or execute the bootstrap function. The bootstrap runtime can execute the one-time function but cannot select or directly mutate the administrator tables, create objects in the app schema, or access auth. These same privilege boundaries are now asserted in the ephemeral PostgreSQL CI suite. No administrator profiles or role assignments have been created in this development database.
 
-**Outstanding infrastructure handoff:** No Hyperdrive configurations currently exist for this Worker. Create three Cloudflare Hyperdrive resources in the Cloudflare Dashboard against the Neon development branch: one using tgg_hub_app_runtime, one using tgg_hub_auth_runtime, and one using tgg_hub_bootstrap_runtime. Add their IDs to the Worker as HYPERDRIVE_APP, HYPERDRIVE_AUTH and HYPERDRIVE_BOOTSTRAP. Configure BETTER_AUTH_SECRET and the exact preview origin in BETTER_AUTH_URL; set a strong temporary ADMIN_BOOTSTRAP_TOKEN only for the one-time Owner provisioning. After successful provisioning, remove the temporary token and bootstrap binding. Database credentials and secrets must never be committed to GitHub or this document.
-The media storage provider remains extensible; no R2 bucket or provider-specific runtime assumption is introduced by the schema.
+**Development infrastructure:** Three Hyperdrive resources and the required Worker bindings and authentication/bootstrap secret names have been configured for the isolated development preview. No Owner has been provisioned. After successful provisioning, remove the temporary token and bootstrap binding. Database credentials and secrets must never be committed to GitHub or this document.
+
+## 10. Public page rendering
+
+The home page and the four public section pages resolve the stable Organisation identity through the app-runtime Hyperdrive connection. They read only the two published revision pointers and validate/allowlist each independently. An unpublished or invalid profile does not hide valid published configuration; an unpublished or invalid configuration does not hide a valid published profile. No public caller can select a revision. The auth and bootstrap connections are not used.
+
+Published profile fields feed the home hero, About section and shared chrome. Published navigation, grouped footer links and official channels are shared across all public section pages. Homepage section order, visibility and titles are driven by published configuration for the supported keys `platform-areas`, `principles` and `about`; About requires a published profile. Unsupported section keys and referenced content records are not rendered pending their delivery modules. An explicitly empty published navigation or homepage section list is honoured.
+
+The development scaffold remains visible when no configuration is published or loading fails. It is not presented as database-published content. The public pages are request-rendered rather than build-time snapshots of mutable data. The temporary static logo remains in use; brand asset references, cross-module records and private identifiers never enter the public projection. The public API is a separate release gate.

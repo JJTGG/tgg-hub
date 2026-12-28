@@ -14,9 +14,14 @@ const publicSections = [
 
 export function getPublicNavigation(
   activePath: string,
+  publishedItems?: readonly { readonly href: string; readonly label: string }[],
 ): PublicNavigationItem[] {
-  return publicSections.map((item) => ({
-    ...item,
-    isCurrent: item.href === activePath,
-  }));
+  // An explicitly empty published navigation is not a missing configuration.
+  const items = publishedItems ?? publicSections;
+  let markedCurrent = false;
+  return items.map((item) => {
+    const isCurrent = !markedCurrent && item.href === activePath;
+    if (isCurrent) markedCurrent = true;
+    return { href: item.href, label: item.label, isCurrent };
+  });
 }

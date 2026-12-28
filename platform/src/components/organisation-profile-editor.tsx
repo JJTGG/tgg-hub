@@ -280,7 +280,7 @@ export function OrganisationProfileEditor() {
         published: revision,
       } : current);
       setForm(revision.snapshot);
-      setNotice("The profile revision is published in platform data. Public-page rendering is still pending, so the visible website has not changed.");
+      setNotice("Profile published. Public pages now read the published revision independently of the site configuration.");
     } catch {
       setError("The profile could not be published. Check the connection and try again.");
     } finally {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PublicSectionPage } from "../../src/components/public-section-page";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Portfolio" };
 
 export default function PortfolioPage() {

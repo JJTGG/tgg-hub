@@ -222,8 +222,8 @@ export function createOrganisationPersistence(database: AppDatabase) {
         `));
         if (!row) return null;
         return {
-          id: row.organisationId,
           ...row.snapshot,
+          id: row.organisationId,
           createdAt: asDate(row.organisationCreatedAt),
           updatedAt: asDate(row.createdAt),
         };
@@ -732,6 +732,14 @@ export function createOrganisationPersistence(database: AppDatabase) {
   };
 
   const publicReadRepository = {
+    async getOrganisationId(): Promise<string | null> {
+      const row = first<{ id: string }>(await database.execute(sql`
+        SELECT id FROM app.organisations
+        WHERE organisation_key = ${PROFILE_ORGANISATION_KEY}
+        LIMIT 1
+      `));
+      return row?.id ?? null;
+    },
     getPublishedProfile: profileRepository.getPublishedProfile,
     getPublishedConfiguration: configurationRepository.getPublishedConfiguration,
   };

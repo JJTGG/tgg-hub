@@ -25,21 +25,21 @@ pnpm run start
 
 ## Current boundaries
 
-This is an application scaffold, not a deployed service.
+This is a development-preview application, not a production-ready service.
 
-- No Cloudflare Worker has been created or deployed.
-- No production domain, DNS record, Vercel project, or existing deployment has been changed.
-- No database, Hyperdrive binding, authentication provider, storage bucket, or secret has been provisioned.
-- The Worker configuration currently declares only the generated static-assets binding.
+- The isolated Cloudflare Worker preview, development Neon database, and app/auth/bootstrap Hyperdrive bindings are configured.
+- No production domain, DNS record, Vercel project, or existing production deployment has been changed.
+- Organisation profile and configuration have independent published revision pointers. Public pages read only published data; the development scaffold remains available when nothing has been published.
+- No first Owner has been provisioned; live authentication verification and removal of temporary bootstrap access remain release gates.
 - Do not add credentials, real user data, or private operator information to this public repository.
 
-Cloudflare resource provisioning, preview deployment, database connectivity, authentication, and production routing remain separate release-gated tasks.
+Live database connectivity, first-Owner provisioning, TOTP enrolment and the production rollout remain separate release gates.
 
 ## Domain implementation status
 
 - Publication eligibility fails closed unless a record is explicitly published and has a non-empty published-revision pointer. Lifecycle remains independent from publication.
 - Portfolio lifecycle vocabularies are separate for Products and Projects. Attribution values are represented as a stable domain vocabulary.
-- Physical database schema, migrations, and type-specific detail persistence remain pending reviewed implementation design.
+- Organisation and administration database schema, migrations and repositories are implemented. Portfolio-specific persistence, public API, and other module implementation remain pending.
 
 ## Validation
 

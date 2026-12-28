@@ -42,6 +42,40 @@ export interface PublicOrganisationExperience {
   }[];
 }
 
+export type PublicOrganisationProfile = PublicOrganisationExperience["organisation"];
+export type PublicOrganisationConfiguration = Omit<PublicOrganisationExperience, "organisation">;
+
+/** The two published pointers are independent; neither requires the other. */
+export interface PublicOrganisationSite {
+  readonly organisation: PublicOrganisationProfile | null;
+  readonly configuration: PublicOrganisationConfiguration | null;
+}
+
+export interface OrganisationSiteReadRepository extends OrganisationReadRepository {
+  /** Resolves the stable organisation identity, never a draft pointer. */
+  getOrganisationId(): Promise<string | null>;
+}
+
+export async function getPublicOrganisationSite(
+  repository: OrganisationSiteReadRepository,
+): Promise<PublicOrganisationSite> {
+  const organisationId = await repository.getOrganisationId();
+  if (!organisationId) return { organisation: null, configuration: null };
+
+  const profile = await repository.getPublishedProfile();
+  const configuration = await repository.getPublishedConfiguration(organisationId);
+
+  return {
+    organisation: isValidOrganisationProfile(profile) && profile.id === organisationId
+      ? projectPublicProfile(profile)
+      : null,
+    configuration: isValidOrganisationPublicConfiguration(configuration) &&
+        configuration.organisationId === organisationId
+      ? projectPublicConfiguration(configuration)
+      : null,
+  };
+}
+
 export async function getPublicOrganisationExperience(
   repository: OrganisationReadRepository,
 ): Promise<PublicOrganisationExperience | null> {
@@ -70,14 +104,26 @@ function projectPublicOrganisationExperience(
   configuration: OrganisationPublicConfiguration,
 ): PublicOrganisationExperience {
   return {
-    organisation: {
-      name: profile.name,
-      slug: profile.slug,
-      tagline: profile.tagline,
-      summary: profile.summary,
-      description: profile.description,
-      aboutContent: profile.aboutContent,
-    },
+    organisation: projectPublicProfile(profile),
+    ...projectPublicConfiguration(configuration),
+  };
+}
+
+function projectPublicProfile(profile: OrganisationProfile): PublicOrganisationProfile {
+  return {
+    name: profile.name,
+    slug: profile.slug,
+    tagline: profile.tagline,
+    summary: profile.summary,
+    description: profile.description,
+    aboutContent: profile.aboutContent,
+  };
+}
+
+function projectPublicConfiguration(
+  configuration: OrganisationPublicConfiguration,
+): PublicOrganisationConfiguration {
+  return {
     homepageSections: configuration.homepageSections
       .filter((section) => section.visible)
       .toSorted((left, right) => left.position - right.position)

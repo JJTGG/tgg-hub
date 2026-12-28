@@ -3,22 +3,26 @@ import { getPublicNavigation } from "./public-navigation";
 type PublicNavigationProps = {
   activePath: string;
   includePrinciples?: boolean;
+  publishedItems?: readonly { readonly href: string; readonly label: string }[];
 };
 
 export function PublicNavigation({
   activePath,
   includePrinciples = false,
+  publishedItems,
 }: PublicNavigationProps) {
-  const navigation = getPublicNavigation(activePath);
+  const navigation = getPublicNavigation(activePath, publishedItems);
+
+  if (navigation.length === 0 && !includePrinciples) return null;
 
   return (
     <nav
       aria-label="Main navigation"
       className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-600"
     >
-      {navigation.map((item) => (
+      {navigation.map((item, index) => (
         <a
-          key={item.href}
+          key={`${index}:${item.href}`}
           href={item.href}
           aria-current={item.isCurrent ? "page" : undefined}
           className={

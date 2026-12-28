@@ -1,4 +1,8 @@
 import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "../src/components/public-site-chrome";
+import { loadPublicOrganisationSite } from "../src/server/modules/organisation/infrastructure/public-organisation-runtime";
+import { getPublicHomepageSections } from "../src/components/public-homepage-sections";
+
+export const dynamic = "force-dynamic";
 
 const platformAreas = [
   {
@@ -56,29 +60,32 @@ const principles = [
   },
 ];
 
-export default function PlatformHome() {
+export default async function PlatformHome() {
+  const { site, available } = await loadPublicOrganisationSite();
+  const profile = site.organisation;
+  const sections = getPublicHomepageSections(site);
   return (
     <>
       <SkipToContent />
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
-        <PublicSiteHeader activePath="/" includePrinciples />
+        <PublicSiteHeader activePath="/" site={site} includePrinciples={!site.configuration && sections.some((section) => section.key === "principles")} />
         <main id="main-content" className="min-h-screen overflow-hidden">
 
         <section id="top" className="relative grid gap-12 py-20 sm:py-28 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="pointer-events-none absolute -right-40 -top-20 -z-10 size-[34rem] rounded-full bg-blue-100/60 blur-3xl" />
           <div className="flex flex-col items-start">
             <p className="mb-6 text-xs font-bold uppercase tracking-[0.22em] text-blue-700">
-              The TGG HUB platform
+              {profile?.name ?? "The TGG HUB platform"}
             </p>
             <h1 className="max-w-4xl text-5xl font-semibold leading-[1.04] tracking-[-0.055em] text-slate-950 sm:text-6xl lg:text-7xl">
-              A connected ecosystem.
-              <span className="mt-2 block text-blue-700">Independent at its core.</span>
+              {profile ? profile.tagline : (
+                <>A connected ecosystem.<span className="mt-2 block text-blue-700">Independent at its core.</span></>
+              )}
             </h1>
             <p className="mt-7 max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
-              Discover the products, projects, services, resources, and collaborations
-              across TGG HUB — through one organisational platform that respects the
-              independence of every product.
+              {profile?.summary ?? "Discover the products, projects, services, resources, and collaborations across TGG HUB — through one organisational platform that respects the independence of every product."}
             </p>
+            {sections.some((section) => section.key === "platform-areas") ? (
             <a
               href="#platform-areas"
               className="mt-9 inline-flex items-center gap-3 rounded-lg bg-blue-700 px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
@@ -86,8 +93,9 @@ export default function PlatformHome() {
               Explore the platform
               <span aria-hidden="true">↗</span>
             </a>
+            ) : null}
             <p className="mt-5 text-xs text-slate-500">
-              This preview shows the developing platform experience, not a completed public service.
+              {available ? "This preview shows the developing platform experience, not a completed public service." : "Published content is temporarily unavailable. This is the development scaffold."}
             </p>
           </div>
 
@@ -132,12 +140,14 @@ export default function PlatformHome() {
           </aside>
         </section>
 
-        <section id="platform-areas" className="scroll-mt-10 border-t border-slate-200 py-16 sm:py-20">
+        {sections.map((section) => {
+          if (section.key === "platform-areas") return (
+        <section key={section.key} id="platform-areas" className="scroll-mt-10 border-t border-slate-200 py-16 sm:py-20">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">What the platform brings together</p>
               <h2 className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                One place to discover what connects.
+                {section.title}
               </h2>
             </div>
             <p className="max-w-md text-sm leading-7 text-slate-600">
@@ -158,12 +168,13 @@ export default function PlatformHome() {
             ))}
           </div>
         </section>
-
-        <section id="principles" className="scroll-mt-10 border-t border-slate-200 py-16 sm:py-20">
+          );
+          if (section.key === "principles") return (
+        <section key={section.key} id="principles" className="scroll-mt-10 border-t border-slate-200 py-16 sm:py-20">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">The foundation</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-              Connection without centralisation.
+              {section.title}
             </h2>
             <p className="mt-5 text-base leading-8 text-slate-600">
               TGG HUB provides a shared point of discovery and organisation. It does not
@@ -181,9 +192,18 @@ export default function PlatformHome() {
             ))}
           </div>
         </section>
-
+          );
+          if (section.key === "about" && profile) return (
+            <section key={section.key} id="about" className="scroll-mt-10 border-t border-slate-200 py-16 sm:py-20">
+              <h2 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">{section.title}</h2>
+              <p className="mt-5 max-w-3xl whitespace-pre-wrap break-words text-base leading-8 text-slate-600">{profile.description}</p>
+              <p className="mt-5 max-w-3xl whitespace-pre-wrap break-words text-base leading-8 text-slate-600">{profile.aboutContent}</p>
+            </section>
+          );
+          return null;
+        })}
         </main>
-        <PublicSiteFooter />
+        <PublicSiteFooter site={site} />
       </div>
     </>
   );

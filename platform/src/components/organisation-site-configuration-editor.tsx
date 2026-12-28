@@ -407,7 +407,7 @@ export function OrganisationSiteConfigurationEditor() {
         published: revision,
       } : current);
       setConfiguration(revision.snapshot);
-      setNotice("The configuration revision is published in platform data. The public renderer is not connected yet, so the visible website has not changed.");
+      setNotice("Configuration published. Public pages now read the published navigation, footer links, official channels and supported homepage sections.");
     } catch {
       setError("The configuration could not be published. Check the connection and try again.");
     } finally {
@@ -439,7 +439,7 @@ export function OrganisationSiteConfigurationEditor() {
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Organisation</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Public-site configuration</h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-            Maintain public-site configuration as versioned data, independently of the Organisation profile. The current public-site shell still uses static navigation and content; publishing here updates the database revision pointer but does not yet change the visible website.
+            Maintain public-site configuration as versioned data, independently of the Organisation profile. Published navigation, footer links, official channels and supported homepage sections are delivered on public pages. Brand assets and referenced module content remain pending; saving drafts does not change public delivery.
           </p>
         </div>
         <button type="button" onClick={() => void loadWorkspace()} disabled={busy} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-white disabled:opacity-50">
@@ -463,7 +463,7 @@ export function OrganisationSiteConfigurationEditor() {
       <form onSubmit={saveDraft} className="mt-7 space-y-6">
         <ConfigPanel
           title="Homepage sections"
-          description="Define the homepage section order. Content record references are preserved from the existing revision; new sections begin without content references."
+          description="Supported section keys are platform-areas, principles and about (requires a published profile). Visible sections appear in stored order; unsupported keys are not displayed yet. Content record references are preserved from existing revisions."
           count={configuration.homepageSections.length}
           onAdd={() => setConfiguration((current) => ({
             ...current,

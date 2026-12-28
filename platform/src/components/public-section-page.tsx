@@ -1,5 +1,7 @@
 import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "./public-site-chrome";
 
+import { loadPublicOrganisationSite } from "../server/modules/organisation/infrastructure/public-organisation-runtime";
+
 type PublicSectionPageProps = {
   eyebrow: string;
   activePath: string;
@@ -9,7 +11,7 @@ type PublicSectionPageProps = {
   boundary: string;
 };
 
-export function PublicSectionPage({
+export async function PublicSectionPage({
   eyebrow,
   activePath,
   title,
@@ -17,11 +19,12 @@ export function PublicSectionPage({
   scope,
   boundary,
 }: PublicSectionPageProps) {
+  const { site } = await loadPublicOrganisationSite();
   return (
     <>
       <SkipToContent />
       <div className="mx-auto flex w-full max-w-7xl flex-col px-5 sm:px-8">
-        <PublicSiteHeader activePath={activePath} />
+        <PublicSiteHeader activePath={activePath} site={site} />
         <main id="main-content" className="min-h-screen">
 
         <section className="py-16 sm:py-24">
@@ -57,7 +60,7 @@ export function PublicSectionPage({
         </section>
 
         </main>
-        <PublicSiteFooter />
+        <PublicSiteFooter site={site} />
       </div>
     </> 
   );

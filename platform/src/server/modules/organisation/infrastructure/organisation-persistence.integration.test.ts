@@ -20,6 +20,7 @@ import type {
   OrganisationConfigurationRevision,
   OrganisationProfileRevision,
 } from "../domain/organisation";
+import { getPublicOrganisationSite } from "../application/get-public-organisation-experience";
 import { createOrganisationPersistence } from "./organisation-persistence";
 import { createOrganisationAuthorizer } from "../../../auth/organisation-authorization";
 import { updateOrganisationProfile } from "../application/update-organisation-profile";
@@ -204,6 +205,49 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await countRows("app.outbox_events", "aggregate_id", organisationId)).toBe(1);
   });
 
+  it("delivers independent published snapshots and never substitutes newer private drafts", async () => {
+    const { profileRepository, configurationRepository, publicReadRepository } = repositories();
+    const read = () => getPublicOrganisationSite(publicReadRepository);
+    const empty = { organisation: null, configuration: null };
+    expect(await read()).toEqual(empty);
+    const savedProfile = await profileRepository.saveDraft({
+      organisationId, expectedVersion: 1, snapshot: profileSnapshot(),
+      actorId: adminId, createdAt: timestamp(),
+    });
+    expect(savedProfile.status).toBe("saved");
+    if (savedProfile.status !== "saved") throw new Error("Profile save failed");
+    expect(await read()).toEqual(empty);
+    expect(await profileRepository.publishRevision({
+      organisationId, revisionId: savedProfile.revision.id, expectedVersion: 2, actorId: adminId,
+    })).toBe("published");
+    expect(await read()).toMatchObject({ organisation: { name: "TGG HUB" }, configuration: null });
+    const savedConfiguration = await configurationRepository.saveDraft({
+      organisationId, expectedVersion: 1, snapshot: configurationSnapshot(),
+      actorId: adminId, createdAt: timestamp(),
+    });
+    expect(savedConfiguration.status).toBe("saved");
+    if (savedConfiguration.status !== "saved") throw new Error("Configuration save failed");
+    expect((await read()).configuration).toBeNull();
+    expect(await configurationRepository.publishRevision({
+      organisationId, revisionId: savedConfiguration.revision.id, expectedVersion: 2, actorId: adminId,
+    })).toBe("published");
+    const published = await read();
+    expect(published).toMatchObject({
+      organisation: { name: "TGG HUB" },
+      configuration: { navigation: [{ href: "/portfolio", label: "Portfolio" }] },
+    });
+    expect(JSON.stringify(published)).not.toContain(organisationId);
+    expect((await profileRepository.saveDraft({
+      organisationId, expectedVersion: 3, snapshot: { ...profileSnapshot(), name: "Private draft" },
+      actorId: adminId, createdAt: timestamp(),
+    })).status).toBe("saved");
+    expect((await configurationRepository.saveDraft({
+      organisationId, expectedVersion: 3, snapshot: { ...configurationSnapshot(), navigationItems: [] },
+      actorId: adminId, createdAt: timestamp(),
+    })).status).toBe("saved");
+    expect(await read()).toEqual(published);
+  });
+
   it("rejects a stale profile write without creating a second revision or side effect", async () => {
     const { profileRepository } = repositories();
     const first = await profileRepository.saveDraft({
@@ -336,6 +380,10 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     });
     expect(outcome).toBe("published");
 
+    expect(await getPublicOrganisationSite(publicReadRepository)).toMatchObject({
+      organisation: null,
+      configuration: { navigation: [{ label: "Portfolio", href: "/portfolio" }] },
+    });
     const published = await publicReadRepository.getPublishedConfiguration(organisationId);
     expect(published).toMatchObject({
       organisationId,
