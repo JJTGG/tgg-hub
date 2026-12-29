@@ -258,7 +258,7 @@ jobs:
   verify-public-browser:
     needs: deploy-preview
     name: Responsive public browser regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     env:
