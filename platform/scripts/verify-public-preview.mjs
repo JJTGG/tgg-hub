@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+const url = process.env.PLATFORM_PREVIEW_URL;
+const toolDir = process.env.BROWSER_TOOL_DIR;
+assert(url && /^https:\/\/development-platform-tgg-hub-platform\.[a-z0-9-]+\.workers\.dev\/?$/.test(url),
+  "Expected the isolated development Worker URL; refusing any other target");
+assert(toolDir, "Missing browser tool directory");
+const { chromium } = createRequire(path.join(toolDir, "package.json"))("playwright");
+
+const browser = await chromium.launch({ headless: true });
+const routes = ["/", "/portfolio", "/services", "/partnerships", "/resources", "/about", "/contact"];
+try {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+    try {
+      for (const route of routes) {
+        const response = await page.goto(new URL(route, url).href, { waitUntil: "domcontentloaded" });
+        assert(response?.ok(), `${width}px ${route}: HTTP error`);
+        await page.locator("main h1").waitFor({state:"visible"});
+        await page.evaluate(() => document.fonts.ready);
+        const dimensions = await page.evaluate(() => ({
+          viewport: document.documentElement.clientWidth,
+          content: document.documentElement.scrollWidth,
+        }));
+        assert(dimensions.content <= dimensions.viewport + 1, `${width}px ${route}: page overflows ${JSON.stringify(dimensions)}`);
+
+        if (route === "/") {
+          const mobile = page.locator(".public-nav-mobile");
+          const desktop = page.locator(".public-nav-desktop");
+          assert.equal(await mobile.isVisible(), width < 1040, `${width}px: mobile menu visibility`);
+          assert.equal(await desktop.isVisible(), width >= 1040, `${width}px: desktop nav visibility`);
+          const imageLinks = page.locator(".public-showcase-item");
+          assert.equal(await imageLinks.count(), 3, "Expected three public visual references");
+          for (const img of await page.locator(".public-showcase img").all()) {
+            await img.scrollIntoViewIfNeeded();
+            await img.evaluate(async element => { await element.decode(); });
+            assert(await img.evaluate(element => element.naturalWidth > 0), "Product image failed to load");
+          }
+          if (width < 1040) {
+            await page.locator(".public-brand").scrollIntoViewIfNeeded();
+            const toggle = mobile.locator("summary");
+            const links = mobile.locator("nav");
+            assert.equal(await links.isVisible(), false);
+            const initialY = await page.locator(".public-hero").evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+            await toggle.click();
+            assert(await links.isVisible(), "Mobile links did not open");
+            const hrefs = await links.locator("a").evaluateAll(items => items.map(item=>item.getAttribute("href")));
+            const desktopHrefs = await desktop.locator("a").evaluateAll(items => items.map(item=>item.getAttribute("href")));
+            assert.deepEqual(hrefs, desktopHrefs, "Mobile and desktop navigation differ");
+            assert(hrefs.length > 0);
+            const openedY = await page.locator(".public-hero").evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+            assert(openedY > initialY, "Menu overlays content rather than expanding in-flow");
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), "Expanded navigation overflows");
+            await toggle.press("Escape");
+            assert.equal(await links.isVisible(), false, "Escape did not close the menu");
+            // The toggle is a native detail disclosure, and remains keyboard focusable.
+            assert(await toggle.evaluate(el => el === document.activeElement), "Toggle did not regain focus");
+          }
+        }
+        if (route === "/contact") {
+          const form = page.locator(".public-contact-form");
+          assert.equal(await form.getAttribute("action"), "mailto:tgghub.official@gmail.com");
+          assert.equal(await form.evaluate(el => el.checkValidity()), false);
+          await form.getByLabel("Your name").fill("Browser QA");
+          await form.getByLabel("Email address").fill("qa@example.com");
+          await form.getByLabel("Message").fill("Automated layout verification. Not sent.");
+          assert.equal(await form.evaluate(el=>el.checkValidity()), true);
+          // Never submit a message or open an external mail client from the test.
+        }
+        if (route === "/portfolio" && width === 390) {
+          await page.getByRole("searchbox", {name:"Search"}).fill("Agoré");
+          await page.locator(".public-filter-toggle").click();
+          await page.getByRole("checkbox", {name:"Product",exact:true}).check();
+          await page.getByRole("button",{name:"Apply filters"}).click();
+          await page.waitForURL(u=>u.searchParams.get("q")==="Agoré"&&u.searchParams.get("type")==="product");
+          assert(await page.getByRole("checkbox",{name:"Product",exact:true}).isChecked());
+        }
+        console.log(`PASS ${width}px ${route}`);
+      }
+    } finally { await page.close(); }
+  }
+} finally { await browser.close(); }

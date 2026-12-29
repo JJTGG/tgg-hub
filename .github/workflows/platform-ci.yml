@@ -213,6 +213,8 @@ jobs:
     needs: [validate, database-integration]
     if: github.event_name == 'push' && github.ref == 'refs/heads/development/platform'
     name: Deploy isolated Cloudflare Worker Preview
+    outputs:
+      preview_url: ${{ steps.preview.outputs.preview_url }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -242,4 +244,39 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Deploy branch preview
-        run: pnpm exec vinext-cloudflare previews deploy --preview-name development-platform
+        id: preview
+        env:
+          NO_COLOR: "1"
+          FORCE_COLOR: "0"
+        run: |
+          set -o pipefail
+          pnpm exec vinext-cloudflare previews deploy --preview-name development-platform 2>&1 | tee "$RUNNER_TEMP/tgg-preview.log"
+          preview_url="$(sed -nE 's/^[[:space:]]*Preview URL: (https:\/\/development-platform-tgg-hub-platform\.[a-z0-9-]+\.workers\.dev\/?)[[:space:]]*$/\1/p' "$RUNNER_TEMP/tgg-preview.log" | tail -1)"
+          test -n "$preview_url"
+          echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+
+  verify-public-browser:
+    needs: deploy-preview
+    name: Responsive public browser regression
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PLATFORM_PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview_url }}
+      BROWSER_TOOL_DIR: ${{ runner.temp }}/tgg-browser
+    steps:
+      - name: Check out tested source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install isolated browser test tooling
+        run: |
+          npm install --prefix "$BROWSER_TOOL_DIR" --no-save --no-audit --no-fund playwright@1.56.1
+          "$BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Check live public routes at phone, tablet and desktop widths
+        run: node platform/scripts/verify-public-preview.mjs
