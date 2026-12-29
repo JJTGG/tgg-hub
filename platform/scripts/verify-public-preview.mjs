@@ -88,10 +88,10 @@ try {
         if (route === "/portfolio" && width === 390) {
           await page.getByRole("searchbox", {name:"Search"}).fill("Agoré");
           await page.locator(".public-filter-toggle").click();
-          await page.getByRole("checkbox", {name:"Product",exact:true}).check();
+          await page.getByRole("group",{name:"Type",exact:true}).getByRole("checkbox",{name:"Product",exact:true}).check();
           await page.getByRole("button",{name:"Apply filters"}).click();
           await page.waitForURL(u=>u.searchParams.get("q")==="Agoré"&&u.searchParams.get("type")==="product");
-          assert(await page.getByRole("checkbox",{name:"Product",exact:true}).isChecked());
+          assert(await page.getByRole("group",{name:"Type",exact:true}).getByRole("checkbox",{name:"Product",exact:true}).isChecked());
         }
         console.log(`PASS ${width}px ${route}`);
       }

@@ -74,7 +74,7 @@ export function EnquiryInbox(){
         {!selected&&<p className="text-sm text-slate-600">Select an enquiry to view its details and activity.</p>}
         {selected&&!e&&!detailError&&<p role="status" className="text-sm">Loading enquiry…</p>}
         {e&&detail&&<>
-          <header className="space-y-1"><p className="text-xs text-slate-500 break-all">{e.reference}</p><h2 className="break-words text-xl font-semibold">{e.name}</h2><p className="break-all text-sm">{e.email}</p><p className="text-sm text-slate-600">{labels[e.type]} · {labels[e.topic]} · {date(e.created_at)}</p>{e.organisation&&<p className="break-words text-sm">Organisation: {e.organisation}</p>}</header>
+          <header className="space-y-1"><p className="text-xs text-slate-500 break-all">{e.reference}</p><h2 className="break-words text-xl font-semibold">{e.name}</h2><p className="break-all text-sm">{e.email}</p><p className="text-sm text-slate-600">{labels[e.type]}{e.topic!==e.type?" · "+labels[e.topic]:""} · {date(e.created_at)}</p>{e.organisation&&<p className="break-words text-sm">Organisation: {e.organisation}</p>}</header>
           <section className="rounded-lg bg-slate-50 p-4"><h3 className="text-sm font-semibold">Original message</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm">{e.message}</p></section>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-medium">Status<select disabled={busy} value={e.status} className={field} onChange={ev=>void act({action:"status",status:ev.target.value as EnquiryStatus})}><option value={e.status}>{labels[e.status]}</option>{nextStatuses(e.type,e.status).map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>
