@@ -39,7 +39,7 @@ export function PublicNavigation({ activePath, includePrinciples = false, publis
       <nav aria-label="Main navigation" className="public-nav-desktop">{links}</nav>
       <details key={activePath} ref={menu} onKeyDown={handleKey} className="public-nav-mobile">
         <summary ref={toggle} className="public-menu-toggle" aria-label="Toggle main navigation">
-          <span>Menu</span><span aria-hidden="true" className="public-menu-icon"><i/><i/></span>
+          <span className="public-menu-label">Menu</span><span className="public-menu-close-label">Close</span><span aria-hidden="true" className="public-menu-icon"><i/><i/></span>
         </summary>
         <nav aria-label="Main navigation" className="public-mobile-links">{links}</nav>
       </details>

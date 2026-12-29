@@ -18,8 +18,8 @@ export async function PublicSectionPage({eyebrow,activePath,title,description,en
     <PublicSiteHeader activePath={activePath} site={site}/>
     <main id="main-content">
       <header className="public-page-intro"><p className="public-kicker">{eyebrow}</p><h1>{title}</h1><p>{description}</p></header>
-      <section className="public-section"><div className="public-section-heading"><h2>{sectionTitle}</h2></div>
-        <div className="public-area-grid">{entries.map(entry=><article className="public-area" key={entry.title}><div><h3>{entry.title}</h3><p>{entry.description}</p>{entry.href&&<a className="public-text-link mt-3" href={entry.href}>{entry.linkLabel??"Explore"} <span aria-hidden="true">↗</span></a>}</div></article>)}</div>
+      <section className={"public-section public-topic-section topic-"+activePath.slice(1)}><div className="public-section-heading"><h2>{sectionTitle}</h2></div>
+        <div className="public-topic-list">{entries.map(entry=><article className="public-topic" key={entry.title}><h3>{entry.title}</h3><div><p>{entry.description}</p>{entry.href&&<a className="public-text-link mt-3" href={entry.href}>{entry.linkLabel??"Explore"} <span aria-hidden="true">↗</span></a>}</div></article>)}</div>
         {note&&<p className="public-muted mt-5">{note}</p>}
       </section>
       {action&&<section className="public-cta"><div><h2>{action.title}</h2><p>{action.description}</p></div><a className="public-action public-action-primary" href={action.href}>{action.label} <span aria-hidden="true">↗</span></a></section>}
