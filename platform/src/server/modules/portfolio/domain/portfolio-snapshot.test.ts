@@ -7,12 +7,12 @@ import {hasPortfolioPermission} from "../../../auth/portfolio-authorization";
 describe("Portfolio draft validation",()=>{
   const seed=getPortfolioSeed();
   it("validates the complete reviewed catalogue without duplicating slugs or seed keys",()=>{
-    expect(seed).toHaveLength(18);
+    expect(seed).toHaveLength(17);
     expect(new Set(seed.map(s=>s.seedKey)).size).toBe(seed.length);
     expect(new Set(seed.map(s=>s.snapshot.slug)).size).toBe(seed.length);
     expect(seed.some(s=>s.snapshot.type==="product")).toBe(true);
     expect(seed.some(s=>s.snapshot.type==="project")).toBe(true);
-    expect(seed.find(s=>s.snapshot.slug==="beyond-the-page")?.snapshot.attribution).toBe("developed_by_tgg_hub");
+    expect(seed.some(s=>s.snapshot.slug==="beyond-the-page")).toBe(false);
   });
   it("rejects unsafe URLs, invalid lifecycle and malformed typed details",()=>{
     const s=seed[0].snapshot;
