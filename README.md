@@ -1,187 +1,111 @@
-TGG HUB
+# TGG HUB
 
-The ecosystem layer for products, tools, and ideas built under TGG.
+**Independent by design. Connected by purpose.**
 
-TGG HUB is a growing ecosystem built around independent products and projects.
+TGG HUB is the ecosystem layer for independent software products, platforms, infrastructure systems, tools, and research. Projects retain their own identities, repositories, architecture, and lifecycle; shared capabilities and integrations are introduced only where they serve a real need.
 
-Rather than forcing everything into one application, TGG HUB provides a shared layer where different products can exist, evolve, and eventually connect while maintaining their own identity and direction.
+[Public website](https://tgg-hub.vercel.app/) · [Platform development branch](https://github.com/JJTGG/tgg-hub/tree/development/platform) · [Project repositories](https://github.com/JJTGG?tab=repositories)
 
----
+## Public experience
 
-What is TGG HUB?
+![TGG HUB public ecosystem homepage with the heading Different projects. Shared direction.](https://raw.githubusercontent.com/JJTGG/JJTGG/1a3319bc2ef5a9becc05bbe4abfef544ecc2557a/assets/tgg-hub-public.jpg)
 
-TGG HUB is not simply a community, portfolio, or project directory.
+*Actual public website captured on December 28, 2026. It is the existing root website, not the development platform preview.*
 
-It is the ecosystem layer above the individual products.
+## Two applications, distinct lifecycles
 
-Projects connected to TGG HUB can have their own:
+| Surface | Status | Purpose |
+| --- | --- | --- |
+| Repository-root website (`main`) | Publicly deployed | Ecosystem information, project discovery, About, Contact, and project detail pages. |
+| [Platform application](https://github.com/JJTGG/tgg-hub/tree/development/platform/platform) | Development preview | Server-backed public experience, portfolio publication, organisation identity, administration, and progressively introduced business capabilities. |
 
-- Identity
-- Purpose
-- Repository
-- Domain
-- Interface
-- Technology
-- Development lifecycle
+The platform is isolated under `platform/` on the development branch. The existing production website remains separate; development preview validation is not a production rollout.
 
-TGG HUB exists to connect these independent efforts under a broader ecosystem without absorbing them into a single codebase.
+## Ecosystem
 
-The principle
+| Project | Direction |
+| --- | --- |
+| [ClutchTopUp](https://github.com/JJTGG/clutchtopup) | Digital top-ups across gaming, airtime, data, and utilities; expanded first usable release in development. |
+| [NEXVARIN](https://github.com/JJTGG/NEXVARIN) | Independent infrastructure and build/deployment engineering. |
+| [AI Arena](https://github.com/JJTGG/ai-arena) | Multi-model AI comparison workspace. |
+| [Agoré](https://github.com/JJTGG/Agore) | Independent social and communication platform. |
+| [Meayu](https://github.com/JJTGG/meayu) | Personalized digital experiences and platform capabilities. |
+| [LINKSPAN](https://github.com/JJTGG/LINKSPAN) | Universal integration and orchestration infrastructure. |
+| [Trading Tools](https://github.com/JJTGG/trading-tools) | Trading decision support, not trade execution. |
 
-«Different projects. Shared direction.»
+This is a selected overview, not a dependency graph or a guarantee of feature completeness. Product code lives in its own repository.
 
----
+## Platform development
 
-Ecosystem
+The following describes development-branch source and verified workflow evidence, not production availability:
 
-The ecosystem currently includes projects at different stages of development.
+- Responsive public experience with portfolio, services, partnerships, resources, About and Contact surfaces.
+- Portfolio persistence, draft/publication workflow, public list/detail views, and conventional PostgreSQL search and filtering.
+- Organisation and administration persistence, revision pointers, and fail-closed publication eligibility.
+- Isolated server-backed development preview with automated validation.
 
-Trading Tools
+The public API, completed enquiry workflows, shared taxonomy and relationships, media management, remaining module implementation, and production rollout require further work. Publication data and administrative readiness must be verified separately. Unified accounts are not part of the current foundation.
 
-A standalone trading-focused platform built around tools and systems designed to support better trading decisions.
+## Architecture
 
-Status: Coming Soon
+```mermaid
+flowchart TD
+    Hub["TGG HUB ecosystem"]
+    Site["Public website (main)"]
+    Platform["Platform (development preview)"]
+    Public["Public portfolio and information"]
+    Admin["Administration and publication"]
+    Data[("PostgreSQL development data")]
+    Products["Independent products and infrastructure"]
+    Hub --> Site
+    Hub --> Platform
+    Hub --> Products
+    Platform --> Public
+    Platform --> Admin
+    Public --> Data
+    Admin --> Data
+```
 
-AI Arena
+The diagram shows organisational and application boundaries; standalone products are not embedded in the Hub application.
 
-An independent AI-focused project exploring a different direction within the broader ecosystem.
+## Development
 
-Status: Coming Soon
+### Root website
 
-ClutchTopUp
+The root application uses Next.js, React, and TypeScript. Its `package.json` specifies Node.js 20.9 or newer.
 
-An independent project focused on its own product and service direction.
+```bash
+git clone https://github.com/JJTGG/tgg-hub.git
+cd tgg-hub
+npm install
+npm run typecheck
+npm run dev
+```
 
-Status: Coming Soon
+Stop the development server before running the production build check:
 
-Future Projects
+```bash
+npm run build
+```
 
-The ecosystem is intentionally open to new products, tools, experiments, and ideas.
+The default branch has no checked-in package lockfile; the install is not claimed to be a fully reproducible dependency resolution.
 
-Status: More to come
+### Isolated platform application
 
----
+Follow the [platform README](https://github.com/JJTGG/tgg-hub/blob/development/platform/platform/README.md) for Node.js 22.12+, pinned pnpm, local development and test commands, and environment boundaries. The development stack includes vinext/Vite, React, TypeScript, Tailwind CSS, Cloudflare Workers, PostgreSQL, Drizzle, and Better Auth. Keep production credentials and data out of local development and public documentation.
 
-Architecture
+## Validation
 
-TGG HUB is designed around independence.
+[Platform CI — successful run](https://github.com/JJTGG/tgg-hub/actions/runs/52300689400) at `269d51a10f1c` (December 28, 2026) included type checking, unit tests, compatibility checking, build, isolated PostgreSQL integration, and isolated Cloudflare Worker preview deployment.
 
-                         TGG HUB
-                            │
-          ┌─────────────────┼─────────────────┐
-          │                 │                 │
-    Trading Tools       AI Arena       ClutchTopUp
-          │                 │                 │
-     Standalone          Standalone        Standalone
-       Project             Project           Project
+A successful development build and preview workflow does not authorize production deployment or establish complete product readiness.
 
-The individual products are not stored inside the TGG HUB repository.
+## Principles
 
-TGG HUB serves as the ecosystem layer connecting them.
+- **Independence:** Products keep their purpose and identity.
+- **Utility:** Build capabilities that create measurable value.
+- **Evolution:** Connect systems deliberately without unnecessary coupling.
+- **Evidence:** Distinguish implemented, verified, proposed, and released capabilities.
+- **Governance:** Maintain explicit publication, privacy, and administrative boundaries.
 
-This allows each project to evolve independently while still belonging to a larger system.
-
----
-
-Repository Structure
-
-The TGG HUB repository contains the ecosystem's central web presence and supporting assets.
-
-tgg-hub/
-│
-├── index.html
-├── ecosystem.html
-├── about.html
-├── contact.html
-│
-├── assets/
-│   ├── images/
-│   └── icons/
-│
-└── README.md
-
-Individual product codebases remain in their respective repositories.
-
----
-
-Current Status
-
-TGG HUB is currently in its foundational stage.
-
-Completed
-
-- Core ecosystem direction defined
-- Root architecture established
-- Homepage created
-- Ecosystem page created
-- About page created
-
-In Progress
-
-- Contact page
-- Site foundation review
-- Design consistency
-- Technical and SEO foundation
-
-Later
-
-- Product integrations
-- Connections to standalone project deployments
-- Broader ecosystem functionality
-- Additional products and services
-
-Project redirects and external product connections are intentionally not active at this stage.
-
----
-
-Design Philosophy
-
-TGG HUB is built around three principles.
-
-Independence
-
-Products should have the freedom to evolve according to their own purpose.
-
-Utility
-
-Projects should provide meaningful value, solve problems, or create useful experiences.
-
-Evolution
-
-The ecosystem should be able to grow without requiring everything inside it to become the same thing.
-
----
-
-The Bigger Picture
-
-TGG HUB is designed to become more than a homepage for existing projects.
-
-As the ecosystem grows, the Hub can become the connective layer between products, users, ideas, and future initiatives.
-
-New projects can be introduced without rebuilding the foundation from scratch.
-
-Existing projects can evolve without losing their independence.
-
-The ecosystem grows by adding meaningful pieces — not by making everything one piece.
-
----
-
-Development
-
-TGG HUB is currently being developed as an evolving ecosystem.
-
-The repository contains the central Hub experience, while individual products are developed and maintained independently.
-
-As the ecosystem matures, additional infrastructure and integrations will be introduced where they provide genuine value.
-
----
-
-Vision
-
-Build independently.
-
-Connect intentionally.
-
-Keep evolving.
-
-TGG HUB.
+Visit the [public website](https://tgg-hub.vercel.app/) for the current public experience. No new license terms are introduced by this README.
