@@ -59,15 +59,31 @@ try {
             assert(await toggle.evaluate(el => el === document.activeElement), "Toggle did not regain focus");
           }
         }
-        if (route === "/contact") {
+        if (["/contact","/services","/partnerships"].includes(route)) {
           const form = page.locator(".public-contact-form");
-          assert.equal(await form.getAttribute("action"), "mailto:tgghub.official@gmail.com");
+          assert.equal(await form.getAttribute("action"), "/api/enquiries");
           assert.equal(await form.evaluate(el => el.checkValidity()), false);
           await form.getByLabel("Your name").fill("Browser QA");
           await form.getByLabel("Email address").fill("qa@example.com");
-          await form.getByLabel("Message").fill("Automated layout verification. Not sent.");
+          await form.locator("textarea[name=message]").fill("Automated layout verification. Not sent.");
+          await form.getByRole("checkbox").check();
           assert.equal(await form.evaluate(el=>el.checkValidity()), true);
-          // Never submit a message or open an external mail client from the test.
+          if (width === 390) {
+            // Intercept the submission locally. Never persist fixture data on the live preview.
+            let payload;
+            await page.route("**/api/enquiries", async request => {
+              payload = request.request().postDataJSON();
+              await request.fulfill({status:201,contentType:"application/json",body:JSON.stringify({reference:"TGG-00112233445566778899AABB"})});
+            });
+            await form.getByRole("button",{name:"Submit enquiry"}).click();
+            await form.getByText("Your enquiry has been received.").waitFor({state:"visible"});
+            assert.equal(payload.type,route==="/services"?"service":route==="/partnerships"?"partnership":"general");
+            assert.equal(payload.privacy,true);
+            assert.match(payload.submissionId,/^[0-9a-f-]{36}$/i);
+            await page.unroute("**/api/enquiries");
+            const privateResponse=await page.request.get(new URL("/api/admin/enquiries",url).href);
+            assert([401,403].includes(privateResponse.status()),"Unauthenticated enquiry list must be denied");
+          }
         }
         if (route === "/portfolio" && width === 390) {
           await page.getByRole("searchbox", {name:"Search"}).fill("Agoré");

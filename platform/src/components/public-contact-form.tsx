@@ -1,32 +1,45 @@
 "use client";
+import {useRef,useState,type FormEvent} from "react";
+import {labels,topics,types,isType,type EnquiryType} from "../server/modules/enquiries/domain/enquiry";
+import {publicContactEmail} from "./contact-email";
 
-import { useState, type FormEvent } from "react";
-import { contactEmailDraft,contactTopics,publicContactEmail } from "./contact-email";
-
-export function PublicContactForm(){
-  const [error,setError]=useState("");
-  function compose(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();
+export function PublicContactForm({fixedType}:{fixedType?:EnquiryType}={}){
+  const [type,setType]=useState<EnquiryType>(fixedType??"general");
+  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[reference,setReference]=useState("");
+  const requestKey=useRef<{id:string;payload:string}|null>(null);
+  const inFlight=useRef(false);
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(inFlight.current)return;
     const data=new FormData(event.currentTarget);
-    const draft=contactEmailDraft({
-      name:String(data.get("name")??""),email:String(data.get("email")??""),
-      topic:String(data.get("topic")??""),message:String(data.get("message")??""),
-    });
-    if(!draft){setError("Check your name, email, topic and message, then try again.");return;}
-    setError("");
-    window.location.href=draft;
+    const payload={type,name:String(data.get("name")??""),email:String(data.get("email")??""),topic:String(data.get("topic")??""),message:String(data.get("message")??""),organisation:String(data.get("organisation")??""),privacy:data.get("privacy")==="on",website:String(data.get("website")??"")};
+    const encoded=JSON.stringify(payload);
+    if(!requestKey.current||requestKey.current.payload!==encoded)requestKey.current={id:crypto.randomUUID(),payload:encoded};
+    setError("");setBusy(true);inFlight.current=true;
+    try{
+      const response=await fetch("/api/enquiries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,submissionId:requestKey.current.id})});
+      const result=await response.json() as {reference?:string};
+      if(response.ok&&typeof result.reference==="string"){setReference(result.reference);requestKey.current=null;return;}
+      setError(response.status===429?"Too many recent enquiries. Please try again later or use the official email.":response.status===400?"Check your details and try again.":response.status===409?"This submission conflicts with an earlier request. Review the details and try again.":"We could not confirm receipt. Retry without changing the form, or use the official email.");
+    }catch{setError("We could not confirm receipt. Retry without changing the form, or use the official email.");}
+    finally{inFlight.current=false;setBusy(false);}
   }
-  return <form className="public-contact-form" method="post" action={"mailto:"+publicContactEmail} encType="text/plain" onSubmit={compose} aria-labelledby="contact-form-heading">
-    <h2 id="contact-form-heading">Start a conversation</h2>
-    <p className="public-muted">Prepare an email to TGG HUB. Your message is not submitted here; review and send it from your email app.</p>
-    <div className="public-contact-fields">
-      <label>Your name<input name="name" autoComplete="name" maxLength={100} required placeholder="Name"/></label>
-      <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="you@example.com"/></label>
-      <label>What is it about?<select name="topic">{contactTopics.map(topic=><option key={topic.value} value={topic.value}>{topic.label}</option>)}</select></label>
-      <label>Message<textarea name="message" maxLength={1500} required rows={5} placeholder="Tell us about your enquiry."/></label>
-    </div>
-    {error&&<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-    <button type="submit" className="public-action public-action-primary">Open email draft <span aria-hidden="true">↗</span></button>
-    <p className="public-muted mt-3 text-sm">No email app? Write directly to <a className="font-semibold text-blue-700 break-all" href={"mailto:"+publicContactEmail}>{publicContactEmail}</a>.</p>
+  return <form className={"public-contact-form"+(fixedType?" max-w-3xl":"")} method="post" action="/api/enquiries" onSubmit={submit} aria-labelledby="contact-form-heading">
+    <h2 id="contact-form-heading">{fixedType==="service"?"Discuss your project":fixedType==="partnership"?"Propose a partnership":"Start a conversation"}</h2>
+    {reference?<div role="status" className="mt-5 space-y-3"><p className="font-semibold">Your enquiry has been received.</p><p>Reference: <strong className="break-all">{reference}</strong></p><p className="public-muted">Keep this reference if you need to follow up. This confirms receipt, not an email delivery or commitment to a project.</p><button type="button" className="public-action public-action-primary" onClick={()=>{setReference("");setType(fixedType??"general");}}>Send another enquiry</button></div>:<>
+      <p className="public-muted">Tell us what you need. Your details are stored privately so TGG HUB can review and respond to your enquiry.</p>
+      <fieldset disabled={busy} className="public-contact-fields min-w-0">
+        {!fixedType&&<label>What is it about?<select name="type" value={type} onChange={e=>{if(isType(e.target.value))setType(e.target.value);}}>{types.map(t=><option key={t} value={t}>{labels[t]}</option>)}</select></label>}
+        <label>Your name<input name="name" autoComplete="name" maxLength={100} required placeholder="Name"/></label>
+        <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="you@example.com"/></label>
+        <label>{type==="service"?"Service interest":type==="partnership"?"Collaboration focus":"Topic"}<select name="topic" key={type}>{topics[type].map(t=><option key={t} value={t}>{labels[t]}</option>)}</select></label>
+        {type==="partnership"&&<label>Organisation (optional)<input name="organisation" autoComplete="organization" maxLength={150}/></label>}
+        <label>{type==="service"?"Project goals and requirements":type==="partnership"?"Proposal":"Message"}<textarea name="message" minLength={10} maxLength={3000} required rows={5} placeholder="Tell us about your enquiry."/></label>
+        <div className="hidden" aria-hidden="true"><label>Leave blank<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
+        <label style={{display:"flex",alignItems:"flex-start"}}><input name="privacy" type="checkbox" required style={{width:"auto",marginTop:4,flexShrink:0}}/><span>I understand TGG HUB will use the details I provide to review and respond. Do not include passwords, payment details or sensitive information.</span></label>
+      </fieldset>
+      {error&&<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      <button type="submit" disabled={busy} className="public-action public-action-primary">{busy?"Submitting…":"Submit enquiry"} <span aria-hidden="true">→</span></button>
+    </>}
+    <p className="public-muted mt-3 text-sm">Alternatively, write to <a className="font-semibold text-blue-700 break-all" href={"mailto:"+publicContactEmail}>{publicContactEmail}</a>.</p>
   </form>;
 }

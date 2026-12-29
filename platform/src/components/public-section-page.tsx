@@ -1,3 +1,4 @@
+import { PublicContactForm } from "./public-contact-form";
 import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "./public-site-chrome";
 import { loadPublicOrganisationSite } from "../server/modules/organisation/infrastructure/public-organisation-runtime";
 
@@ -9,10 +10,11 @@ type PublicSectionPageProps = {
   entries: readonly {title:string;description:string;href?:string;linkLabel?:string}[];
   sectionTitle: string;
   note?:string;
+  enquiryType?: "service"|"partnership";
   action?: {title:string;description:string;href:string;label:string};
 };
 
-export async function PublicSectionPage({eyebrow,activePath,title,description,entries,sectionTitle,note,action}:PublicSectionPageProps) {
+export async function PublicSectionPage({eyebrow,activePath,title,description,entries,sectionTitle,note,action,enquiryType}:PublicSectionPageProps) {
   const {site}=await loadPublicOrganisationSite();
   return <><SkipToContent/><div className="public-shell">
     <PublicSiteHeader activePath={activePath} site={site}/>
@@ -23,5 +25,6 @@ export async function PublicSectionPage({eyebrow,activePath,title,description,en
         {note&&<p className="public-muted mt-5">{note}</p>}
       </section>
       {action&&<section className="public-cta"><div><h2>{action.title}</h2><p>{action.description}</p></div><a className="public-action public-action-primary" href={action.href}>{action.label} <span aria-hidden="true">↗</span></a></section>}
+      {enquiryType&&<section id="enquiry" className="public-section"><PublicContactForm fixedType={enquiryType}/></section>}
     </main><PublicSiteFooter site={site}/></div></>;
 }

@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm";
+import { submitEnquiry, listEnquiries, getEnquiry, actOnEnquiry } from "../../enquiries/infrastructure/enquiry-persistence";
+import type { EnquiryInput } from "../../enquiries/domain/enquiry";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
@@ -139,7 +142,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   beforeEach(async () => {
     await setupDatabase().query(
-      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user" CASCADE',
+      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user", app.enquiries, app.enquiry_rate_buckets CASCADE',
     );
 
     seededAuthUserId = actorUserId();
@@ -182,6 +185,53 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   afterAll(async () => {
     await setupClient?.end();
+  });
+
+  it("persists confidential typed enquiries, deduplicates concurrent retries and records attributable actions atomically",async()=>{
+    const db=appConnection!.db;
+    await setupDatabase().query("INSERT INTO app.admin_role_assignments(admin_profile_id,module_key,role) VALUES($1,'platform','owner')",[adminId]);
+    const payload:EnquiryInput={submissionId:randomUUID(),type:"service",name:"Synthetic visitor",email:"qa@example.test",topic:"website",message:"Synthetic integration work request.",organisation:""};
+    const digest="a".repeat(64),key=randomUUID().replace(/-/g,"").repeat(2),buckets=[{key,limit:1}],until=new Date(Date.now()+3600000);
+    const retryConnection=await connectAppDatabase({connectionString:getConnectionString()});
+    const [first,second]=await Promise.all([submitEnquiry(db,payload,digest,buckets,until),submitEnquiry(retryConnection.db,payload,digest,buckets,until)]).finally(()=>retryConnection.close());
+    expect(first.ok&&second.ok).toBe(true);
+    if(!first.ok||!second.ok)throw new Error("Submission failed");
+    expect(first.reference).toBe(second.reference);
+    expect([first.duplicate,second.duplicate].sort()).toEqual([false,true]);
+    expect(await submitEnquiry(db,payload,"b".repeat(64),buckets,until)).toEqual({ok:false,reason:"conflict"});
+    expect(await submitEnquiry(db,{...payload,submissionId:randomUUID()},digest,buckets,until)).toEqual({ok:false,reason:"rate_limited"});
+    const list=await listEnquiries(db,{type:"service",status:"new",page:1});
+    const item=list.items.find(i=>i.reference===first.reference)!;
+    expect(item).toBeTruthy();
+    expect(JSON.stringify(item)).not.toContain(payload.email);
+    expect(JSON.stringify(item)).not.toContain(payload.message);
+    const details=await getEnquiry(db,item.id);
+    expect(details?.enquiry).toMatchObject({email:payload.email,topic:"website",message:payload.message,status:"new"});
+    expect(details?.notifications).toHaveLength(2);
+    expect(details?.notifications.every(n=>n.processed_at===null)).toBe(true);
+    expect(details?.activity[0]).toMatchObject({kind:"submitted",actor:null});
+    expect(await actOnEnquiry(db,randomUUID(),{id:item.id,version:1,action:"status",status:"in_review"})).toEqual({ok:false,reason:"not_authorized"});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:1,action:"status",status:"qualified"})).toEqual({ok:false,reason:"invalid_transition"});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:1,action:"status",status:"in_review"})).toEqual({ok:true});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:1,action:"note",body:"Stale"})).toEqual({ok:false,reason:"conflict"});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:2,action:"assign",adminId})).toEqual({ok:true});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:3,action:"status",status:"qualified"})).toEqual({ok:true});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:4,action:"note",body:"Private test note"})).toEqual({ok:true});
+    expect(await actOnEnquiry(db,adminId,{id:item.id,version:5,action:"communication",direction:"outbound",channel:"email",body:"Synthetic communication record; no message sent."})).toEqual({ok:true});
+    expect((await getEnquiry(db,item.id))?.enquiry).toMatchObject({status:"qualified",assigned_admin_id:adminId,version:6});
+    expect((await getEnquiry(db,item.id))?.activity.map(a=>a.kind)).toEqual(["communication","note","status","assign","status","submitted"]);
+    expect(await countRows("app.audit_events","target_id",item.id)).toBe(5);
+    // Service detail cannot point at a general or partnership parent.
+    await expect(setupDatabase().query("INSERT INTO app.enquiry_general_details(enquiry_id,topic) VALUES($1,'general')",[item.id])).rejects.toThrow();
+    for(const [type,topic] of [["general","privacy"],["partnership","research"]] as const){
+      const result=await submitEnquiry(db,{...payload,submissionId:randomUUID(),type,topic,organisation:type==="partnership"?"Example":" "},digest,[],until);
+      expect(result.ok).toBe(true);
+      if(!result.ok)throw new Error("Typed submission failed");
+      const found=(await listEnquiries(db,{type,status:"",page:1})).items.find(i=>i.reference===result.reference)!;
+      expect((await getEnquiry(db,found.id))?.enquiry.topic).toBe(topic);
+    }
+    const grants=await db.execute(sql`SELECT has_table_privilege('tgg_hub_app_runtime','app.enquiry_activity','INSERT') AS event_insert,has_table_privilege('tgg_hub_app_runtime','app.enquiry_activity','UPDATE') AS event_update,has_table_privilege('tgg_hub_app_runtime','app.enquiry_activity','DELETE') AS event_delete,has_column_privilege('tgg_hub_app_runtime','app.enquiries','status','UPDATE') AS status_update,has_column_privilege('tgg_hub_app_runtime','app.enquiries','message','UPDATE') AS message_update,has_table_privilege('tgg_hub_auth_runtime','app.enquiries','SELECT') AS auth_read`);
+    expect(grants.rows[0]).toMatchObject({event_insert:true,event_update:false,event_delete:false,status_update:true,message_update:false,auth_read:false});
   });
 
   it("persists separate portfolio revisions, isolates drafts, supports filtering and historic slugs", async () => {

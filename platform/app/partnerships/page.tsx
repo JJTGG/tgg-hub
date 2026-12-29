@@ -8,5 +8,5 @@ export default function PartnershipsPage(){
     {title:"Research & open development",description:"Discuss experiments, shared learning and contributions to engineering initiatives."},
     {title:"Commercial collaboration",description:"Explore working together on projects or opportunities where our capabilities complement yours."},
     {title:"Community initiatives",description:"Propose meaningful ways to support builders and technology-focused communities."},
-  ]} note="Verified partnership announcements will appear here when approved for publication." action={{title:"Have a collaboration in mind?",description:"Introduce yourself and tell us what you would like to work on.",href:"/contact",label:"Propose a partnership"}}/>;
+  ]} note="Verified partnership announcements will appear here when approved for publication." enquiryType="partnership"/>;
 }

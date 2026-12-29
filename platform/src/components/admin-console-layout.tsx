@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { hasEnquiryPermission } from "../server/modules/enquiries/domain/enquiry";
 import { adminAuthClient } from "@/src/lib/admin-auth-client";
 
 interface AdminPrincipal {
@@ -137,6 +138,7 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
           {(principal.grants.some(grant => (grant.moduleKey === "platform" || grant.moduleKey === "portfolio") && ["owner","administrator","editor"].includes(grant.role))) ? (
             <a href="/admin/portfolio" aria-current={pathname === "/admin/portfolio" ? "page" : undefined} className={pathname === "/admin/portfolio" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Portfolio</a>
           ) : null}
+          {hasEnquiryPermission(principal.grants)&&<a href="/admin/enquiries" aria-current={pathname === "/admin/enquiries" ? "page" : undefined} className={pathname === "/admin/enquiries" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Enquiries</a>}
         </nav>
         <main className="min-w-0">{children}</main>
       </div>

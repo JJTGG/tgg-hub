@@ -50,6 +50,13 @@
       "when": 1798430000000,
       "tag": "0006_portfolio_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798520000000,
+      "tag": "0007_enquiry_registry",
+      "breakpoints": true
     }
   ]
 }

@@ -8,5 +8,5 @@ export default function ServicesPage(){
     {title:"Web applications",description:"Interactive software, dashboards and workflows tailored to the problem you need to solve."},
     {title:"Internal systems & integrations",description:"Tools and connected systems that simplify day-to-day processes."},
     {title:"Technical consultation",description:"A conversation about project feasibility, architecture, delivery and next steps."},
-  ]} action={{title:"Tell us about your project.",description:"Share your goals and requirements so we can discuss scope and feasibility.",href:"/contact",label:"Commercial enquiry"}}/>;
+  ]} enquiryType="service"/>;
 }
