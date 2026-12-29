@@ -801,68 +801,6 @@ const seedCandidates: readonly {seedKey:string;snapshot:unknown}[] = [
     }
   },
   {
-    "seedKey": "initial-catalogue:beyond-the-page",
-    "snapshot": {
-      "name": "Beyond the Page",
-      "slug": "beyond-the-page",
-      "type": "project",
-      "lifecycle": "completed",
-      "summary": "A digital scrapbook documenting a literacy advocacy journey.",
-      "description": "A personal digital scrapbook presenting chapters, reflections, stories and gallery material from a six-week literacy advocacy programme. This is a development affiliation, not an ownership claim over the story or its subjects.",
-      "attribution": "developed_by_tgg_hub",
-      "attributionStatement": "Developed by TGG HUB; the scrapbook and personal story are not represented as TGG HUB's property.",
-      "featured": false,
-      "categories": [
-        "Web development",
-        "Education"
-      ],
-      "technologies": [
-        "Next.js",
-        "React",
-        "TypeScript",
-        "Redis"
-      ],
-      "industries": [
-        "Literacy and education"
-      ],
-      "tags": [
-        "Project",
-        "Demonstration"
-      ],
-      "destinations": [
-        {
-          "label": "Project website",
-          "href": "https://beyond-the-page-two.vercel.app"
-        },
-        {
-          "label": "Public repository",
-          "href": "https://github.com/JJTGG/beyond-the-page"
-        }
-      ],
-      "details": {
-        "background": "A personal digital scrapbook presenting chapters, reflections, stories and gallery material from a six-week literacy advocacy programme. This is a development affiliation, not an ownership claim over the story or its subjects.",
-        "objectives": [
-          "Present a personal journey",
-          "Provide chapter and gallery experiences"
-        ],
-        "scope": "A digital scrapbook documenting a literacy advocacy journey.",
-        "tggHubRole": "Developed by TGG HUB; the scrapbook and personal story are not represented as TGG HUB's property.",
-        "technologies": [
-          "Next.js",
-          "React",
-          "TypeScript",
-          "Redis"
-        ],
-        "implementation": "",
-        "demonstratedFunctionality": "A personal digital scrapbook presenting chapters, reflections, stories and gallery material from a six-week literacy advocacy programme. This is a development affiliation, not an ownership claim over the story or its subjects.",
-        "outcomes": "Public project presentation; content ownership remains with its author.",
-        "evidence": [
-          "https://github.com/JJTGG/beyond-the-page"
-        ]
-      }
-    }
-  },
-  {
     "seedKey": "initial-catalogue:linkspan",
     "snapshot": {
       "name": "LINKSPAN",

@@ -6,7 +6,7 @@ type Receipt={id:string;reference:string;request_digest:string};
 type Summary={id:string;reference:string;type:EnquiryType;status:EnquiryStatus;name:string;version:number;assigned_admin_id:string|null;assignee:string|null;created_at:string;updated_at:string};
 type Detail=Summary & {email:string;message:string;topic:string;organisation:string|null};
 type Activity={kind:string;version:number;actor:string|null;old_status:string|null;new_status:string|null;old_assignee:string|null;new_assignee:string|null;body:string|null;direction:string|null;channel:string|null;created_at:string};
-type Notification={event_key:string;processed_at:string|null;attempts:number};
+type Notification={event_key:string;processed_at:string|null;attempts:number;state:string;last_error_code:string|null};
 export type EnquiryDetail = {enquiry:Detail;activity:Activity[];notifications:Notification[];assignees:{id:string;display_name:string}[]};
 export type SubmissionResult = {ok:true;reference:string;duplicate:boolean}|{ok:false;reason:"conflict"|"rate_limited"};
 export type ActionResult = {ok:true}|{ok:false;reason:"not_found"|"conflict"|"invalid_transition"|"invalid_assignee"|"not_authorized"};
@@ -52,7 +52,7 @@ export async function getEnquiry(database:AppDatabase,id:string):Promise<Enquiry
   const [enquiry]=rows<Detail>(await database.execute(sql`SELECT ${summary},e.email,e.message,COALESCE(g.topic,s.topic,h.topic) AS topic,h.organisation FROM app.enquiries e LEFT JOIN app.admin_profiles p ON p.id=e.assigned_admin_id LEFT JOIN app.enquiry_general_details g ON g.enquiry_id=e.id LEFT JOIN app.enquiry_service_details s ON s.enquiry_id=e.id LEFT JOIN app.enquiry_partnership_details h ON h.enquiry_id=e.id WHERE e.id=${id}::uuid`));
   if(!enquiry)return null;
   const activity=rows<Activity>(await database.execute(sql`SELECT a.kind,a.version,actor.display_name AS actor,a.old_status,a.new_status,oa.display_name AS old_assignee,na.display_name AS new_assignee,a.body,a.direction,a.channel,a.created_at FROM app.enquiry_activity a LEFT JOIN app.admin_profiles actor ON actor.id=a.actor_admin_id LEFT JOIN app.admin_profiles oa ON oa.id=a.old_assignee LEFT JOIN app.admin_profiles na ON na.id=a.new_assignee WHERE a.enquiry_id=${id}::uuid ORDER BY a.version DESC LIMIT 200`));
-  const notifications=rows<Notification>(await database.execute(sql`SELECT event_key,processed_at,attempts FROM app.outbox_events WHERE aggregate_type='enquiry' AND aggregate_id=${id}::uuid ORDER BY created_at,event_key`));
+  const notifications=rows<Notification>(await database.execute(sql`SELECT o.event_key,o.processed_at,COALESCE(d.attempts,o.attempts) AS attempts,COALESCE(d.state,'queued') AS state,d.last_error_code FROM app.outbox_events o LEFT JOIN app.enquiry_notification_delivery d ON d.event_id=o.id WHERE o.aggregate_type='enquiry' AND o.aggregate_id=${id}::uuid ORDER BY o.created_at,o.event_key`));
   const assignees=rows<{id:string;display_name:string}>(await database.execute(sql`SELECT p.id,p.display_name FROM app.admin_profiles p WHERE ${eligible} ORDER BY p.display_name,p.id`));
   return {enquiry,activity,notifications,assignees};
 }

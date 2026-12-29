@@ -1,4 +1,6 @@
 import { sql } from "drizzle-orm";
+import { listContent, saveContent, changePublication, importContent } from "../../site-content/infrastructure/content-persistence";
+import { processNotifications, type NotificationSettings, type NotificationMessage } from "../../enquiries/infrastructure/notification-delivery";
 import { submitEnquiry, listEnquiries, getEnquiry, actOnEnquiry } from "../../enquiries/infrastructure/enquiry-persistence";
 import type { EnquiryInput } from "../../enquiries/domain/enquiry";
 import { randomUUID } from "node:crypto";
@@ -142,7 +144,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   beforeEach(async () => {
     await setupDatabase().query(
-      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user", app.enquiries, app.enquiry_rate_buckets CASCADE',
+      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user", app.enquiries, app.enquiry_rate_buckets, app.outbox_events CASCADE',
     );
 
     seededAuthUserId = actorUserId();
@@ -234,6 +236,51 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(grants.rows[0]).toMatchObject({event_insert:true,event_update:false,event_delete:false,status_update:true,message_update:false,auth_read:false});
   });
 
+  it("publishes only saved content snapshots, rejects stale changes and preserves revision authorship",async()=>{
+    const db=appConnection!.db;
+    await setupDatabase().query("INSERT INTO app.admin_role_assignments(admin_profile_id,module_key,role) VALUES($1,'platform','owner')",[adminId]);
+    expect(await importContent(db,"service",adminId)).toEqual({imported:4,existing:0});
+    expect(await importContent(db,"service",adminId)).toEqual({imported:0,existing:4});
+    expect(await listContent(db,"service",true)).toEqual([]);
+    const draft={kind:"resource" as const,slug:"integration-resource",title:"Original title",description:"Original description",href:"/portfolio"};
+    expect(await saveContent(db,draft,randomUUID(),null,0)).toEqual({ok:false,reason:"not_authorized"});
+    const created=await saveContent(db,draft,adminId,null,0);
+    if(!created.ok)throw Error("Content draft failed");
+    expect(await changePublication(db,"resource",created.id,0,"publish",adminId)).toEqual({ok:false,reason:"conflict"});
+    expect((await changePublication(db,"resource",created.id,1,"publish",adminId)).ok).toBe(true);
+    const saved=await saveContent(db,{...draft,title:"Revised title"},adminId,created.id,2);
+    expect(saved.ok).toBe(true);
+    expect(await listContent(db,"resource",true)).toEqual([{title:"Original title",description:draft.description,href:draft.href}]);
+    expect((await changePublication(db,"resource",created.id,3,"publish",adminId)).ok).toBe(true);
+    expect((await listContent(db,"resource",true))[0].title).toBe("Revised title");
+    expect((await changePublication(db,"resource",created.id,4,"archive",adminId)).ok).toBe(true);
+    expect(await listContent(db,"resource",true)).toEqual([]);
+    const revisions=await setupDatabase().query("SELECT title,created_by_admin_id FROM app.site_content_revisions WHERE item_id=$1 ORDER BY version",[created.id]);
+    expect(revisions.rows).toEqual([{title:"Original title",created_by_admin_id:adminId},{title:"Revised title",created_by_admin_id:adminId}]);
+    const privileges=await db.execute(sql`SELECT has_table_privilege('tgg_hub_app_runtime','app.site_content_revisions','UPDATE') AS edit_revision,has_table_privilege('tgg_hub_auth_runtime','app.site_content_revisions','SELECT') AS auth_read`);
+    expect(privileges.rows[0]).toEqual({edit_revision:false,auth_read:false});
+  });
+
+  it("processes notification jobs with a simulated transport, never duplicating accepted messages",async()=>{
+    const db=appConnection!.db;
+    const payload:EnquiryInput={submissionId:randomUUID(),type:"service",name:"Synthetic visitor",email:"qa@example.test",topic:"website",message:"Private synthetic enquiry.",organisation:""};
+    const until=new Date(Date.now()+3600000);
+    expect((await submitEnquiry(db,payload,"a".repeat(64),[],until)).ok).toBe(true);
+    const next=await submitEnquiry(db,{...payload,submissionId:randomUUID(),email:"qa@tgg-hub-preview.dev"},"b".repeat(64),[],until);
+    if(!next.ok)throw Error("Notification fixture failed");
+    expect(await processNotifications(db,null,null)).toEqual({configured:false,processed:0});
+    const config:NotificationSettings={account:"a".repeat(32),token:"fake-test-token",sender:"sender@tgg-hub-preview.dev",internal:"internal@tgg-hub-preview.dev",allowlist:["qa@tgg-hub-preview.dev","internal@tgg-hub-preview.dev"]};
+    const messages:NotificationMessage[]=[];
+    const transport=async(message:NotificationMessage)=>{messages.push(message);return {state:"accepted" as const,messageId:randomUUID()};};
+    expect(await processNotifications(db,config,transport)).toEqual({configured:true,processed:4});
+    expect(messages).toHaveLength(2);
+    expect(messages.map(x=>x.to).sort()).toEqual([...config.allowlist].sort());
+    expect(messages.every(x=>!x.text.includes(payload.message))).toBe(true);
+    expect(await processNotifications(db,config,transport)).toEqual({configured:true,processed:0});
+    const item=(await listEnquiries(db,{type:"service",status:"",page:1})).items.find(x=>x.reference===next.reference)!;
+    expect((await getEnquiry(db,item.id))?.notifications.map(n=>n.state)).toEqual(["accepted","accepted"]);
+  });
+
   it("persists separate portfolio revisions, isolates drafts, supports filtering and historic slugs", async () => {
     const repo=createPortfolioPersistence(appConnection!.db);
     const seed=getPortfolioSeed()[0].snapshot;
@@ -275,9 +322,11 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await countRows("app.audit_events","target_id",created.id)).toBeGreaterThan(5);
   });
 
-  it("imports all 18 reviewed portfolio candidates as private drafts with type-specific details",async()=>{
+  it("imports all 17 reviewed portfolio candidates as private drafts with type-specific details",async()=>{
     const repo=createPortfolioPersistence(appConnection!.db);
     const seed=getPortfolioSeed();
+    expect(seed).toHaveLength(17);
+    expect(seed.some(x=>x.snapshot.slug==='beyond-the-page')).toBe(false);
     for(const item of seed)expect((await repo.createDraft(item.snapshot,adminId,item.seedKey)).ok).toBe(true);
     const list=await repo.listAdmin();
     expect(list).toHaveLength(seed.length);

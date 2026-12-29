@@ -139,6 +139,7 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
             <a href="/admin/portfolio" aria-current={pathname === "/admin/portfolio" ? "page" : undefined} className={pathname === "/admin/portfolio" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Portfolio</a>
           ) : null}
           {hasEnquiryPermission(principal.grants)&&<a href="/admin/enquiries" aria-current={pathname === "/admin/enquiries" ? "page" : undefined} className={pathname === "/admin/enquiries" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Enquiries</a>}
+          {principal.grants.some(g=>(g.moduleKey==="platform"&&g.role==="owner")||(["services","partnerships","resources"].includes(g.moduleKey)&&["owner","administrator","editor"].includes(g.role)))&&<a href="/admin/site-content" aria-current={pathname==="/admin/site-content"?"page":undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white">Content registries</a>}
         </nav>
         <main className="min-w-0">{children}</main>
       </div>
