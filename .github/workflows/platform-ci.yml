@@ -263,7 +263,6 @@ jobs:
       contents: read
     env:
       PLATFORM_PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview_url }}
-      BROWSER_TOOL_DIR: ${{ runner.temp }}/tgg-browser
     steps:
       - name: Check out tested source
         uses: actions/checkout@v4
@@ -275,6 +274,8 @@ jobs:
 
       - name: Install isolated browser test tooling
         run: |
+          export BROWSER_TOOL_DIR="$RUNNER_TEMP/tgg-browser"
+          echo "BROWSER_TOOL_DIR=$BROWSER_TOOL_DIR" >> "$GITHUB_ENV"
           npm install --prefix "$BROWSER_TOOL_DIR" --no-save --no-audit --no-fund playwright@1.56.1
           "$BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium
 
