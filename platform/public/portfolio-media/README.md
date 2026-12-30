@@ -10,5 +10,4 @@ These existing assets from JJTGG's public repositories were reviewed on 29 Decem
 - `meayu.jpg`: [source](https://github.com/JJTGG/meayu/blob/fe6723c3b1d3190752c8d79ec304682bd0ebdf3d/docs/portfolio/meayu-public-2026-12-29.jpg) — blob `33f80d4374b36a467182c48e70071f1928b03040`
 - `cv-studio.jpg`: [source](https://github.com/JJTGG/cv-generator/blob/94844a344adeff11a970c7e86ae7f31bb7af0349/docs/portfolio/cv-generator-public-2026-12-29.jpg) — blob `a0741611f75bcfafc8a569a22e71f53a1d12ce02`
 - `ludivon.jpg`: [source](https://github.com/JJTGG/LUDIVON/blob/57bc18238d259cbb335d2bc43a742ef17078df80/docs/portfolio/ludivon-public-2026-12-29.jpg) — blob `1d4003a4f56e5fa837ac2a73fb820ae727c0f55b`
-- `beyond-the-page.jpg`: [source](https://github.com/JJTGG/beyond-the-page/blob/118be86696b8331dcca253e86aa7b1ab932dbedf/docs/portfolio/beyond-the-page-public-2026-12-29.jpg) — blob `ca14eb5085ca926df84e90782086af55b28492f3`
 - `testing-ground.jpg`: [source](https://github.com/JJTGG/testing-ground/blob/1401f367791f281d8117054cfefe5b5a3bce2fef/docs/portfolio/testing-ground-public-2026-12-29.jpg) — blob `f843f73db61c2c1ebce771924af347fdbc14018c`

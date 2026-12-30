@@ -18,7 +18,6 @@ const media: Readonly<Record<string, PortfolioMedia>> = {
   "meayu": { src: "/portfolio-media/meayu.jpg", alt: "Meayu public website", width: 1348, height: 926 },
   "cv-studio": { src: "/portfolio-media/cv-studio.jpg", alt: "CV Studio public website", width: 1348, height: 926 },
   "ludivon": { src: "/portfolio-media/ludivon.jpg", alt: "LUDIVON public website", width: 1348, height: 926 },
-  "beyond-the-page": { src: "/portfolio-media/beyond-the-page.jpg", alt: "Beyond the Page public website", width: 1348, height: 926 },
   "testing-ground": { src: "/portfolio-media/testing-ground.jpg", alt: "Testing Ground public website", width: 1348, height: 926 },
 };
 
