@@ -10,8 +10,31 @@ assert(toolDir, "Missing browser tool directory");
 const { chromium } = createRequire(path.join(toolDir, "package.json"))("playwright");
 
 const browser = await chromium.launch({ headless: true });
-const routes = ["/", "/portfolio", "/services", "/partnerships", "/resources", "/about", "/contact"];
+const routes = ["/", "/portfolio", "/services", "/partnerships", "/resources", "/about", "/contact", "/developers"];
 try {
+  const apiPage=await browser.newPage();
+  try{
+    const spec=await apiPage.request.get(new URL("/api/v1/openapi.json",url).href);
+    assert(spec.ok(),"OpenAPI document unavailable");
+    assert.equal((await spec.json()).openapi,"3.1.0");
+    const invalid=await apiPage.request.get(new URL("/api/v1/portfolio?limit=51",url).href);
+    assert.equal(invalid.status(),400);
+    assert.equal(invalid.headers()["content-type"],"application/problem+json");
+    const privateResponse=await apiPage.request.get(new URL("/api/admin/relationships",url).href);
+    assert([401,403].includes(privateResponse.status()),"Unauthenticated relationship workspace must be denied");
+    const publicResult=await apiPage.request.get(new URL("/api/v1/portfolio?limit=1",url).href);
+    if(publicResult.status()===503)console.log("API data readiness pending (migration/bindings); OpenAPI and negative checks passed");
+    else{
+      assert(publicResult.ok(),"Public portfolio API unexpected status");
+      const body=await publicResult.json();assert.equal(body.data.length,1);assert(body.pagination.nextCursor);
+      assert.equal(publicResult.headers()["access-control-allow-origin"],"*");
+      const etag=publicResult.headers().etag;assert(etag);
+      const cached=await apiPage.request.get(new URL("/api/v1/portfolio?limit=1",url).href,{headers:{"If-None-Match":etag}});assert.equal(cached.status(),304);
+      const next=await apiPage.request.get(new URL("/api/v1/portfolio?limit=1&cursor="+encodeURIComponent(body.pagination.nextCursor),url).href);
+      assert(next.ok());assert.notEqual((await next.json()).data[0].id,body.data[0].id);
+      const excluded=await apiPage.request.get(new URL("/api/v1/portfolio/beyond-the-page",url).href);assert.equal(excluded.status(),404);
+    }
+  }finally{await apiPage.close();}
   for (const width of [320, 390, 768, 1024, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
     try {

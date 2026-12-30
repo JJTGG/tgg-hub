@@ -64,6 +64,13 @@
       "when": 1798525000000,
       "tag": "0008_notifications_and_content",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0009_public_api_relationships",
+      "breakpoints": true
     }
   ]
 }

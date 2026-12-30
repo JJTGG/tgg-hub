@@ -1,4 +1,6 @@
 import { sql } from "drizzle-orm";
+import {parseQuery,type Collection} from "../../public-api/domain/contract";
+import {readPortfolio,readPortfolioDetail,readContent,readContentDetail,classifications,readRelationships,mutateRelationship,consumeApiQuota} from "../../public-api/infrastructure/public-api-persistence";
 import { listContent, saveContent, changePublication, importContent } from "../../site-content/infrastructure/content-persistence";
 import { processNotifications, type NotificationSettings, type NotificationMessage } from "../../enquiries/infrastructure/notification-delivery";
 import { submitEnquiry, listEnquiries, getEnquiry, actOnEnquiry } from "../../enquiries/infrastructure/enquiry-persistence";
@@ -144,7 +146,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
 
   beforeEach(async () => {
     await setupDatabase().query(
-      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user", app.enquiries, app.enquiry_rate_buckets, app.outbox_events CASCADE',
+      'TRUNCATE TABLE app.organisations, app.admin_profiles, auth."user", app.enquiries, app.enquiry_rate_buckets, app.public_api_rate_buckets, app.outbox_events CASCADE',
     );
 
     seededAuthUserId = actorUserId();
@@ -279,6 +281,57 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await processNotifications(db,config,transport)).toEqual({configured:true,processed:0});
     const item=(await listEnquiries(db,{type:"service",status:"",page:1})).items.find(x=>x.reference===next.reference)!;
     expect((await getEnquiry(db,item.id))?.notifications.map(n=>n.state)).toEqual(["accepted","accepted"]);
+  });
+
+  it("exposes only published API snapshots, keyset pages, classifications and eligible relationships",async()=>{
+    const db=appConnection!.db,repo=createPortfolioPersistence(db);
+    await setupDatabase().query("INSERT INTO app.admin_role_assignments(admin_profile_id,module_key,role) VALUES($1,'platform','owner')",[adminId]);
+    const query=(resource:Collection,params="")=>{const result=parseQuery(resource,new URLSearchParams(params));if(!result.ok)throw Error("Invalid query fixture");return result.query;};
+    const [product,project]=["product","project"].map(type=>getPortfolioSeed().find(x=>x.snapshot.type===type)!.snapshot);
+    const a=await repo.createDraft({...product,categories:["Integration Test"]},adminId);
+    const b=await repo.createDraft({...project,categories:["integration test"]},adminId);
+    if(!a.ok||!b.ok)throw Error("Fixture create failed");
+    expect(await readPortfolioDetail(db,product.slug)).toBeNull();
+    expect((await readPortfolio(db,query("portfolio"))).data).toEqual([]);
+    for(const id of [a.id,b.id]){const w=await repo.workspace(id,adminId);expect((await repo.publish(id,1,w!.draft!.id,adminId)).ok).toBe(true);}
+    const first=await readPortfolio(db,query("portfolio","limit=1"));
+    expect(first.data).toHaveLength(1);expect(first.pagination.nextCursor).toBeTruthy();
+    const second=await readPortfolio(db,query("portfolio","limit=1&cursor="+first.pagination.nextCursor));
+    expect(second.data).toHaveLength(1);expect(second.data[0].id).not.toBe(first.data[0].id);expect(second.pagination.nextCursor).toBeNull();
+    expect((await classifications(db,query("classifications","group=categories"))).data).toEqual([{key:"categories:integration test",group:"categories",label:"Integration Test",recordCount:2}]);
+    const saved=await repo.saveDraft(a.id,2,{...product,name:"Private draft sentinel",categories:["Private sentinel"]},adminId);
+    expect(saved.ok).toBe(true);expect(JSON.stringify(await readPortfolioDetail(db,product.slug))).not.toContain("Private draft sentinel");
+    expect(JSON.stringify(await readPortfolioDetail(db,product.slug))).not.toContain(adminId);
+    expect(JSON.stringify(await classifications(db,query("classifications")))).not.toContain("Private sentinel");
+    const draft={kind:"resource" as const,slug:"api-resource",title:"Public resource",description:"Published API record",href:"/portfolio"};
+    const content=await saveContent(db,draft,adminId,null,0);if(!content.ok)throw Error("Content create failed");
+    expect(await readContentDetail(db,"resources",draft.slug)).toBeNull();
+    expect((await readContent(db,"resources",query("resources"))).data).toEqual([]);
+    expect((await changePublication(db,"resource",content.id,1,"publish",adminId)).ok).toBe(true);
+    expect(await readContentDetail(db,"resources",draft.slug)).toEqual({id:content.id,slug:draft.slug,title:draft.title,description:draft.description,href:draft.href});
+    const input={sourceId:b.id,sourceType:"project" as const,targetId:a.id,targetType:"product" as const,relationshipType:"produced" as const};
+    expect(await mutateRelationship(db,randomUUID(),{kind:"create",input})).toEqual({ok:false,reason:"not_authorized"});
+    const link=await mutateRelationship(db,adminId,{kind:"create",input});if(!link.ok)throw Error("Relation creation failed");
+    expect(await mutateRelationship(db,adminId,{kind:"create",input})).toEqual({ok:false,reason:"conflict"});
+    const external=await mutateRelationship(db,adminId,{kind:"create",input:{sourceId:a.id,sourceType:"product",targetId:content.id,targetType:"resource",relationshipType:"relates_to"}});
+    expect(external.ok).toBe(true);
+    expect((await readRelationships(db,query("relationships"))).data).toHaveLength(2);
+    expect((await repo.withdraw(a.id,3,"archived",adminId)).ok).toBe(true);
+    expect((await readRelationships(db,query("relationships"))).data).toEqual([]);
+    expect(await readPortfolioDetail(db,product.slug)).toBeNull();
+    expect((await mutateRelationship(db,adminId,{kind:"archive",id:link.id,version:link.version})).ok).toBe(true);
+    expect(await countRows("app.audit_events","target_id",link.id)).toBe(2);
+    const permissions=await setupDatabase().query("SELECT has_column_privilege('tgg_hub_app_runtime','app.content_relationships','source_id','UPDATE') AS source_edit,has_table_privilege('tgg_hub_auth_runtime','app.content_relationships','SELECT') AS auth_read");
+    expect(permissions.rows[0]).toEqual({source_edit:false,auth_read:false});
+  });
+
+  it("atomically bounds public API quota and stores only pseudonymous keys",async()=>{
+    const db=appConnection!.db,key="f".repeat(64),now=new Date(),end=new Date(now.getTime()+60000);
+    expect(await consumeApiQuota(db,key,end,now,2)).toBe(true);
+    expect(await consumeApiQuota(db,key,end,now,2)).toBe(true);
+    expect(await consumeApiQuota(db,key,end,now,2)).toBe(false);
+    const row=await setupDatabase().query("SELECT bucket_key,requests FROM app.public_api_rate_buckets WHERE bucket_key=$1",[key]);
+    expect(row.rows).toEqual([{bucket_key:key,requests:2}]);
   });
 
   it("persists separate portfolio revisions, isolates drafts, supports filtering and historic slugs", async () => {
