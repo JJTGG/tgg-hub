@@ -140,6 +140,7 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
           ) : null}
           {hasEnquiryPermission(principal.grants)&&<a href="/admin/enquiries" aria-current={pathname === "/admin/enquiries" ? "page" : undefined} className={pathname === "/admin/enquiries" ? "rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Enquiries</a>}
           {principal.grants.some(g=>(g.moduleKey==="platform"&&g.role==="owner")||(["services","partnerships","resources"].includes(g.moduleKey)&&["owner","administrator","editor"].includes(g.role)))&&<a href="/admin/site-content" aria-current={pathname==="/admin/site-content"?"page":undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white">Content registries</a>}
+          {principal.grants.some(g=>g.moduleKey==="platform"&&g.role==="owner")&&<a href="/admin/media" aria-current={pathname==="/admin/media"?"page":undefined} className={pathname==="/admin/media"?"rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800":"rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Media library</a>}
           {principal.grants.some(g=>g.moduleKey==="platform"&&g.role==="owner")&&<a href="/admin/relationships" aria-current={pathname==="/admin/relationships"?"page":undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white">Relationships</a>}
         </nav>
         <main className="min-w-0">{children}</main>

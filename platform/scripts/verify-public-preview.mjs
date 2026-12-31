@@ -22,9 +22,11 @@ try {
     assert.equal(invalid.headers()["content-type"],"application/problem+json");
     const privateResponse=await apiPage.request.get(new URL("/api/admin/relationships",url).href);
     assert([401,403].includes(privateResponse.status()),"Unauthenticated relationship workspace must be denied");
+    const privateMedia=await apiPage.request.get(new URL("/api/admin/media",url).href);
+    assert([401,403].includes(privateMedia.status()),"Unauthenticated media inventory must be denied");
     const publicResult=await apiPage.request.get(new URL("/api/v1/portfolio?limit=1",url).href);
-    if(publicResult.status()===503)console.log("API data readiness pending (migration/bindings); OpenAPI and negative checks passed");
-    else{
+    {
+      assert.notEqual(publicResult.status(),503,"Public API readiness required after migration 0009");
       assert(publicResult.ok(),"Public portfolio API unexpected status");
       const body=await publicResult.json();assert.equal(body.data.length,1);assert(body.pagination.nextCursor);
       assert.equal(publicResult.headers()["access-control-allow-origin"],"*");
@@ -33,6 +35,19 @@ try {
       const next=await apiPage.request.get(new URL("/api/v1/portfolio?limit=1&cursor="+encodeURIComponent(body.pagination.nextCursor),url).href);
       assert(next.ok());assert.notEqual((await next.json()).data[0].id,body.data[0].id);
       const excluded=await apiPage.request.get(new URL("/api/v1/portfolio/beyond-the-page",url).href);assert.equal(excluded.status(),404);
+      const organisation=await apiPage.request.get(new URL("/api/v1/organisation",url).href);
+      assert(organisation.ok());assert((await organisation.json()).data);
+      for(const resource of ["services","partnerships","resources","classifications","relationships"]){
+        const response=await apiPage.request.get(new URL("/api/v1/"+resource+"?limit=1",url).href);
+        assert(response.ok(), resource+" public API unavailable");
+        const collection=await response.json();
+        assert(Array.isArray(collection.data));assert(collection.data.length<=1);
+        if(["services","partnerships","resources"].includes(resource)&&collection.data.length){
+          const detail=await apiPage.request.get(new URL("/api/v1/"+resource+"/"+encodeURIComponent(collection.data[0].slug),url).href);
+          assert(detail.ok());assert.equal((await detail.json()).data.slug,collection.data[0].slug);
+        }
+      }
+      console.log("PASS live public API collections, pagination, CORS, ETag, validation, access boundary and withdrawal");
     }
   }finally{await apiPage.close();}
   for (const width of [320, 390, 768, 1024, 1440]) {

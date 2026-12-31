@@ -31,3 +31,19 @@ export const publicProductShowcase = [
   { slug: "trading-tools", name: "Trading Tools", href: "https://trading-tools-xi.vercel.app", description: "Market research & planning" },
   { slug: "fake-os", name: "Fake OS", href: "https://jjtgg.github.io/fake-os/", description: "Browser desktop experiment" },
 ] as const;
+
+export type PortfolioMediaEntry = PortfolioMedia & {readonly slug: string};
+export type PublishedMediaReference = {readonly slug: string; readonly name: string};
+
+export function listPortfolioMedia(): PortfolioMediaEntry[] {
+  return Object.entries(media).map(([slug, asset]) => ({...asset, slug}));
+}
+
+/** Current catalogue references, not an access-control or storage lifecycle state. */
+export function buildMediaInventory(published: readonly PublishedMediaReference[]) {
+  const names = new Map(published.map(({slug, name}) => [slug, name]));
+  return listPortfolioMedia().map(asset => ({
+    ...asset,
+    publishedName: names.get(asset.slug) ?? null,
+  }));
+}
