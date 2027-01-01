@@ -1,3 +1,4 @@
+import {mutatePartner,publishedPartners,partnerWorkspace} from "../../partners/infrastructure/partners";
 import { sql } from "drizzle-orm";
 import {listAudit} from "../../audit/infrastructure/audit-persistence";
 import {parseQuery,type Collection} from "../../public-api/domain/contract";
@@ -245,15 +246,15 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await importContent(db,"service",adminId)).toEqual({imported:4,existing:0});
     expect(await importContent(db,"service",adminId)).toEqual({imported:0,existing:4});
     expect(await listContent(db,"service",true)).toEqual([]);
-    const draft={kind:"resource" as const,slug:"integration-resource",title:"Original title",description:"Original description",href:"/portfolio"};
+    const draft={kind:"resource" as const,slug:"integration-resource",title:"Original title",description:"Original description",href:"/portfolio",details:{author:"Synthetic author",body:"First version"}};
     expect(await saveContent(db,draft,randomUUID(),null,0)).toEqual({ok:false,reason:"not_authorized"});
     const created=await saveContent(db,draft,adminId,null,0);
     if(!created.ok)throw Error("Content draft failed");
     expect(await changePublication(db,"resource",created.id,0,"publish",adminId)).toEqual({ok:false,reason:"conflict"});
     expect((await changePublication(db,"resource",created.id,1,"publish",adminId)).ok).toBe(true);
-    const saved=await saveContent(db,{...draft,title:"Revised title"},adminId,created.id,2);
+    const saved=await saveContent(db,{...draft,title:"Revised title",details:{body:"Revised version"}},adminId,created.id,2);
     expect(saved.ok).toBe(true);
-    expect(await listContent(db,"resource",true)).toEqual([{slug:draft.slug,title:"Original title",description:draft.description,href:draft.href}]);
+    expect(await listContent(db,"resource",true)).toEqual([{slug:draft.slug,title:"Original title",description:draft.description,href:draft.href,details:draft.details}]);
     expect(await getPublishedContent(db,"resource",draft.slug)).toMatchObject({title:"Original title"});
     expect((await changePublication(db,"resource",created.id,3,"publish",adminId)).ok).toBe(true);
     expect((await listContent(db,"resource",true))[0].title).toBe("Revised title");
@@ -269,6 +270,8 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await restoreContent(db,"resource",created.id,4,first,adminId)).toEqual({ok:true,id:created.id,version:5});
     const restored=await getContentWorkspace(db,"resource",created.id);
     expect(restored?.draft?.title).toBe("Original title");
+    expect(restored?.draft?.details).toEqual(draft.details);
+    expect(restored?.published?.details).toEqual({body:"Revised version"});
     expect(restored?.draft?.id).not.toBe(first);
     expect(restored?.published?.title).toBe("Revised title");
     expect(await getPublishedContent(db,"resource",draft.slug)).toMatchObject({title:"Revised title"});
@@ -280,6 +283,29 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(revisions.rows).toEqual([{title:"Original title",created_by_admin_id:adminId},{title:"Revised title",created_by_admin_id:adminId},{title:"Original title",created_by_admin_id:adminId}]);
     const privileges=await db.execute(sql`SELECT has_table_privilege('tgg_hub_app_runtime','app.site_content_revisions','UPDATE') AS edit_revision,has_table_privilege('tgg_hub_auth_runtime','app.site_content_revisions','SELECT') AS auth_read`);
     expect(privileges.rows[0]).toEqual({edit_revision:false,auth_read:false});
+  });
+
+  it("keeps identities and verification evidence private until owner-approved publication and hides archived identities",async()=>{
+    const db=appConnection!.db;
+    const identityInput={action:"create_identity" as const,name:"Synthetic partner",identityType:"organisation" as const,website:"https://example.test/"};
+    expect(await mutatePartner(db,adminId,identityInput)).toEqual({ok:false,reason:"not_authorized"});
+    await setupDatabase().query("INSERT INTO app.admin_role_assignments(admin_profile_id,module_key,role) VALUES($1,'platform','owner')",[adminId]);
+    const identity=await mutatePartner(db,adminId,identityInput);
+    if(!identity.ok)throw Error("Identity fixture failed");
+    expect(await mutatePartner(db,adminId,identityInput)).toEqual({ok:false,reason:"conflict"});
+    const relation=await mutatePartner(db,adminId,{action:"record_verification",partnerId:identity.id,title:"Synthetic collaboration",scope:"Synthetic statement",verificationReference:"Internal synthetic evidence"});
+    if(!relation.ok)throw Error("Relationship fixture failed");
+    expect(await publishedPartners(db)).toEqual([]);
+    expect((await partnerWorkspace(db)).relationships[0].verificationReference).toBe("Internal synthetic evidence");
+    expect(await mutatePartner(db,randomUUID(),{action:"publish",id:relation.id,version:1,consent:true})).toEqual({ok:false,reason:"not_authorized"});
+    expect(await mutatePartner(db,adminId,{action:"publish",id:relation.id,version:2,consent:true})).toEqual({ok:false,reason:"conflict"});
+    expect((await mutatePartner(db,adminId,{action:"publish",id:relation.id,version:1,consent:true})).ok).toBe(true);
+    expect(await publishedPartners(db)).toEqual([{id:relation.id,name:identityInput.name,website:identityInput.website,title:"Synthetic collaboration",scope:"Synthetic statement"}]);
+    expect((await mutatePartner(db,adminId,{action:"archive_identity",id:identity.id,version:1})).ok).toBe(true);
+    expect(await publishedPartners(db)).toEqual([]);
+    expect(await mutatePartner(db,adminId,{action:"record_verification",partnerId:identity.id,title:"Other",scope:"Other",verificationReference:"Synthetic"})).toEqual({ok:false,reason:"not_found"});
+    const privileges=await db.execute(sql`SELECT has_column_privilege('tgg_hub_app_runtime','app.verified_partnerships','verification_reference','UPDATE') AS evidence_update,has_table_privilege('tgg_hub_auth_runtime','app.verified_partnerships','SELECT') AS auth_read`);
+    expect(privileges.rows[0]).toEqual({evidence_update:false,auth_read:false});
   });
 
   it("processes notification jobs with a simulated transport, never duplicating accepted messages",async()=>{
@@ -327,7 +353,7 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect(await readContentDetail(db,"resources",draft.slug)).toBeNull();
     expect((await readContent(db,"resources",query("resources"))).data).toEqual([]);
     expect((await changePublication(db,"resource",content.id,1,"publish",adminId)).ok).toBe(true);
-    expect(await readContentDetail(db,"resources",draft.slug)).toEqual({id:content.id,slug:draft.slug,title:draft.title,description:draft.description,href:draft.href});
+    expect(await readContentDetail(db,"resources",draft.slug)).toEqual({id:content.id,slug:draft.slug,title:draft.title,description:draft.description,href:draft.href,details:{}});
     const input={sourceId:b.id,sourceType:"project" as const,targetId:a.id,targetType:"product" as const,relationshipType:"produced" as const};
     expect(await mutateRelationship(db,randomUUID(),{kind:"create",input})).toEqual({ok:false,reason:"not_authorized"});
     const link=await mutateRelationship(db,adminId,{kind:"create",input});if(!link.ok)throw Error("Relation creation failed");

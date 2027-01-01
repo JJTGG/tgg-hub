@@ -1,3 +1,4 @@
+import {publishedPartners} from "../../partners/infrastructure/partners";
 import {env} from "cloudflare:workers";
 import {connectAppDatabase} from "../../../db/connection";
 import {type Kind} from "../domain/content";
@@ -16,3 +17,5 @@ export async function publicContent(kind:Kind){
  return {available:result.available,entries:(result.data??[]).map(x=>({slug:x.slug,title:x.title,description:x.description,href:x.href??undefined}))};
 }
 export function publicContentDetail(kind:Kind,slug:string){return read(db=>getPublishedContent(db,kind,slug));}
+
+export async function publicVerifiedPartners(){return read(db=>publishedPartners(db));}

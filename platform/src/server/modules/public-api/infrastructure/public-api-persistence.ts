@@ -1,3 +1,4 @@
+import {parseContentDetails,type ContentDetails} from "../../site-content/domain/content";
 import {sql,type SQL} from "drizzle-orm";
 import type {AppDatabase} from "../../../db/connection";
 import {parsePortfolioSnapshot,classificationGroups} from "../../portfolio/domain/portfolio-snapshot";
@@ -16,7 +17,7 @@ const publicEndpointCte=sql`WITH endpoints AS (
 )`;
 const kind={services:"service",partnerships:"partnership",resources:"resource"} as const;
 const strings=(v:string[])=>sql`ARRAY[${sql.join(v.map(x=>sql`${x}`),sql`,`)}]::text[]`;
-type CollectionRecord={id:string;slug:string;title:string;description:string;href:string|null};
+type CollectionRecord={id:string;slug:string;title:string;description:string;href:string|null;details:ContentDetails};
 type PortfolioCard={id:string;slug:string;name:string;type:string;summary:string;attribution:string;lifecycle:string;featured:boolean;categories:string[];technologies:string[];industries:string[];tags:string[]};
 export async function consumeApiQuota(db:AppDatabase,key:string,windowEnd:Date,now:Date,limit=120){
  // One atomic counter, scoped to public API only. Expired ephemeral counters are cleaned in bounded batches.
@@ -50,15 +51,16 @@ export async function readPortfolioDetail(db:AppDatabase,slug:string){
  return {id:row.id,...snapshot};
 }
 export async function readContent(db:AppDatabase,resource:keyof typeof kind,q:Query){
- const result=rows<CollectionRecord>(await db.execute(sql`SELECT i.id,i.slug,r.title,r.description,r.href ${publicContent}
+ const result=rows<CollectionRecord>(await db.execute(sql`SELECT i.id,i.slug,r.title,r.description,r.href,r.details ${publicContent}
  WHERE ${contentEligible} AND i.kind=${kind[resource]} AND i.slug COLLATE "C">${q.after}
  AND (${q.q}='' OR position(lower(${q.q}) in lower(r.title || ' ' || r.description))>0)
  ORDER BY i.slug COLLATE "C" LIMIT ${q.limit+1}`));
- return page(resource,q,result,x=>x.slug);
+ return page(resource,q,result.map(x=>({...x,details:parseContentDetails(kind[resource],x.details)??{}})),x=>x.slug);
 }
 export async function readContentDetail(db:AppDatabase,resource:keyof typeof kind,slug:string){
- return rows<CollectionRecord>(await db.execute(sql`SELECT i.id,i.slug,r.title,r.description,r.href ${publicContent}
+ const record=rows<CollectionRecord>(await db.execute(sql`SELECT i.id,i.slug,r.title,r.description,r.href,r.details ${publicContent}
  WHERE ${contentEligible} AND i.kind=${kind[resource]} AND i.slug=${slug} LIMIT 1`))[0]??null;
+ return record?{...record,details:parseContentDetails(kind[resource],record.details)??{}}:null;
 }
 export async function classifications(db:AppDatabase,q:Query){
  // Compatibility projection: canonical case-insensitive labels from published snapshots, not a mutable vocabulary.
