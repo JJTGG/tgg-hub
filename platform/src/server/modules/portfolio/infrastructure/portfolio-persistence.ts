@@ -152,7 +152,10 @@ export function createPortfolioPersistence(db:AppDatabase) {
     async listPublic(query:PortfolioQuery):Promise<{items:PublicPortfolioCard[];total:number;facets:PortfolioFacets}> {
       const conditions:SQL[]=[publicWhere];
       const search=sql`websearch_to_tsquery('simple',${query.q})`;
-      if(query.q) conditions.push(sql`(${searchVector} @@ ${search} OR position(lower(${query.q}) in lower(r.name))>0)`);
+      if(query.q) conditions.push(sql`(${searchVector} @@ ${search}
+        OR position(lower(${query.q}) in lower(r.name || ' ' || r.summary || ' ' || r.description || ' ' || r.attribution_statement))>0
+        OR EXISTS(SELECT 1 FROM unnest(r.categories || r.technologies || r.industries || r.tags) t(term)
+          WHERE position(lower(${query.q}) in lower(t.term))>0))`);
       if(query.type.length) conditions.push(sql`r.type = ANY(${strings(query.type)})`);
       if(query.lifecycle.length) conditions.push(sql`r.lifecycle = ANY(${strings(query.lifecycle)})`);
       for(const group of classificationGroups) if(query[group].length) {
@@ -162,7 +165,7 @@ export function createPortfolioPersistence(db:AppDatabase) {
       const where=sql.join(conditions,sql` AND `);
       const order=query.sort==="alphabetical" ? sql`lower(r.name),r.slug` :
         query.sort==="newest" ? sql`i.published_at DESC,r.slug` :
-        query.q ? sql`ts_rank(${searchVector},${search}) DESC, r.featured DESC,lower(r.name),r.slug` :
+        query.q ? sql`CASE WHEN lower(r.name)=lower(${query.q}) THEN 0 WHEN position(lower(${query.q}) in lower(r.name))=1 THEN 1 WHEN position(lower(${query.q}) in lower(r.name))>0 THEN 2 ELSE 3 END, ts_rank(${searchVector},${search}) DESC, r.featured DESC,lower(r.name),r.slug` :
         sql`r.featured DESC,i.published_at DESC,r.slug`;
       return db.transaction(async tx=>{
         const count=one<{count:number}>(await tx.execute(sql`SELECT count(*)::int AS count ${publicJoin} WHERE ${where}`));

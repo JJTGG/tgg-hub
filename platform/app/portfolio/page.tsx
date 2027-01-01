@@ -4,6 +4,7 @@ import { loadPublicOrganisationSite } from "@/src/server/modules/organisation/in
 import { loadPublicPortfolio } from "@/src/server/modules/portfolio/infrastructure/public-portfolio-runtime";
 import { parsePortfolioQuery,portfolioSearchHref,PAGE_SIZE,type SearchParameters } from "@/src/server/modules/portfolio/application/portfolio-discovery";
 import { attributionLabels,classificationGroups,lifecycleLabel } from "@/src/server/modules/portfolio/domain/portfolio-snapshot";
+import { PortfolioSearchInput } from "@/src/components/portfolio-search-input";
 import { PublicProductVisual } from "@/src/components/public-product-visual";
 import { productLifecycles,projectLifecycles } from "@/src/server/modules/portfolio/domain/portfolio-item";
 export const dynamic="force-dynamic";
@@ -24,7 +25,7 @@ export default async function PortfolioPage({searchParams}:{searchParams:Promise
       </header>
       <form action="/portfolio" method="get" className="public-portfolio-form" aria-label="Search portfolio">
         <div className="public-search-controls">
-          <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">Search<input name="q" type="search" maxLength={120} defaultValue={query.q} placeholder="Search products and projects" className={inputClass}/></label>
+          <PortfolioSearchInput key={query.q} initialQuery={query.q} inputClass={inputClass}/>
           <label className="flex flex-col gap-1 text-sm font-semibold">Sort<select name="sort" defaultValue={query.sort} className={inputClass}><option value="relevance">Relevance</option><option value="newest">Newest published</option><option value="alphabetical">Alphabetical</option></select></label>
           <button className="public-action public-action-primary justify-center">Search</button>
           <a className="public-action border border-slate-300 justify-center" href="/portfolio">Reset</a>

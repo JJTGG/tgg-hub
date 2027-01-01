@@ -10,6 +10,7 @@ assert(toolDir, "Missing browser tool directory");
 const { chromium } = createRequire(path.join(toolDir, "package.json"))("playwright");
 
 const browser = await chromium.launch({ headless: true });
+const detailRoutes = [];
 const routes = ["/", "/portfolio", "/services", "/partnerships", "/resources", "/about", "/contact", "/developers"];
 try {
   const apiPage=await browser.newPage();
@@ -24,6 +25,10 @@ try {
     assert([401,403].includes(privateResponse.status()),"Unauthenticated relationship workspace must be denied");
     const privateMedia=await apiPage.request.get(new URL("/api/admin/media",url).href);
     assert([401,403].includes(privateMedia.status()),"Unauthenticated media inventory must be denied");
+    for(const path of ["/api/admin/audit","/api/admin/site-content?kind=service","/api/admin/site-content?kind=service&id=00000000-0000-4000-8000-000000000000"]){
+      const denied=await apiPage.request.get(new URL(path,url).href);
+      assert([401,403].includes(denied.status()),"Unauthenticated administration must be denied: "+path);
+    }
     const publicResult=await apiPage.request.get(new URL("/api/v1/portfolio?limit=1",url).href);
     {
       assert.notEqual(publicResult.status(),503,"Public API readiness required after migration 0009");
@@ -45,6 +50,7 @@ try {
         if(["services","partnerships","resources"].includes(resource)&&collection.data.length){
           const detail=await apiPage.request.get(new URL("/api/v1/"+resource+"/"+encodeURIComponent(collection.data[0].slug),url).href);
           assert(detail.ok());assert.equal((await detail.json()).data.slug,collection.data[0].slug);
+          detailRoutes.push({route:"/"+resource+"/"+collection.data[0].slug,title:collection.data[0].title,resource});
         }
       }
       console.log("PASS live public API collections, pagination, CORS, ETag, validation, access boundary and withdrawal");
@@ -124,6 +130,8 @@ try {
           }
         }
         if (route === "/portfolio" && width === 390) {
+          await page.getByRole("searchbox", {name:"Search"}).fill("Ag");
+          await page.getByRole("list",{name:"Portfolio suggestions"}).getByRole("link",{name:/Agoré/}).waitFor({state:"visible"});
           await page.getByRole("searchbox", {name:"Search"}).fill("Agoré");
           await page.locator(".public-filter-toggle").click();
           await page.getByRole("group",{name:"Type",exact:true}).getByRole("checkbox",{name:"Product",exact:true}).check();
@@ -131,7 +139,38 @@ try {
           await page.waitForURL(u=>u.searchParams.get("q")==="Agoré"&&u.searchParams.get("type")==="product");
           assert(await page.getByRole("group",{name:"Type",exact:true}).getByRole("checkbox",{name:"Product",exact:true}).isChecked());
         }
+        if(route==="/developers"&&width===390){
+          await page.getByRole("button",{name:"Send GET request"}).click();
+          await page.getByText(/^HTTP 200 · GET \/api\/v1\/portfolio/).waitFor({state:"visible"});
+          const payload=JSON.parse(await page.getByLabel("API response").textContent());
+          assert(Array.isArray(payload.data));
+        }
         console.log(`PASS ${width}px ${route}`);
+      }
+      for(const detail of detailRoutes){
+        const response=await page.goto(new URL(detail.route,url).href,{waitUntil:"domcontentloaded"});
+        assert(response?.ok(),detail.route+" unavailable");
+        assert.equal(await page.locator("main h1").textContent(),detail.title);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+        if(width===390&&detail.resource!=="resources"){
+          const form=page.locator(".public-contact-form");
+          assert(await form.getByText("Regarding: "+detail.title,{exact:true}).isVisible());
+          await form.getByLabel("Your name").fill("Browser QA");
+          await form.getByLabel("Email address").fill("qa@example.com");
+          await form.locator("textarea[name=message]").fill("Automated context verification. Not sent.");
+          await form.getByRole("checkbox").check();
+          let payload;
+          await page.route("**/api/enquiries",async request=>{
+            payload=request.request().postDataJSON();
+            await request.fulfill({status:201,contentType:"application/json",body:JSON.stringify({reference:"TGG-00112233445566778899AABB"})});
+          });
+          await form.getByRole("button",{name:"Submit enquiry"}).click();
+          await form.getByText("Your enquiry has been received.").waitFor({state:"visible"});
+          assert.equal(payload.type,detail.resource==="services"?"service":"partnership");
+          assert(payload.message.startsWith("Regarding: "+detail.title+"\n\n"));
+          await page.unroute("**/api/enquiries");
+        }
+        console.log(`PASS ${width}px ${detail.route}`);
       }
     } finally { await page.close(); }
   }

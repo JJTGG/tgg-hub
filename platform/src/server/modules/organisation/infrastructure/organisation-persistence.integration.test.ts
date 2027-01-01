@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
+import {listAudit} from "../../audit/infrastructure/audit-persistence";
 import {parseQuery,type Collection} from "../../public-api/domain/contract";
 import {readPortfolio,readPortfolioDetail,readContent,readContentDetail,classifications,readRelationships,mutateRelationship,consumeApiQuota} from "../../public-api/infrastructure/public-api-persistence";
-import { listContent, saveContent, changePublication, importContent } from "../../site-content/infrastructure/content-persistence";
+import { listContent, saveContent, changePublication, importContent, getPublishedContent, getContentWorkspace, restoreContent } from "../../site-content/infrastructure/content-persistence";
 import { processNotifications, type NotificationSettings, type NotificationMessage } from "../../enquiries/infrastructure/notification-delivery";
 import { submitEnquiry, listEnquiries, getEnquiry, actOnEnquiry } from "../../enquiries/infrastructure/enquiry-persistence";
 import type { EnquiryInput } from "../../enquiries/domain/enquiry";
@@ -252,13 +253,31 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect((await changePublication(db,"resource",created.id,1,"publish",adminId)).ok).toBe(true);
     const saved=await saveContent(db,{...draft,title:"Revised title"},adminId,created.id,2);
     expect(saved.ok).toBe(true);
-    expect(await listContent(db,"resource",true)).toEqual([{title:"Original title",description:draft.description,href:draft.href}]);
+    expect(await listContent(db,"resource",true)).toEqual([{slug:draft.slug,title:"Original title",description:draft.description,href:draft.href}]);
+    expect(await getPublishedContent(db,"resource",draft.slug)).toMatchObject({title:"Original title"});
     expect((await changePublication(db,"resource",created.id,3,"publish",adminId)).ok).toBe(true);
     expect((await listContent(db,"resource",true))[0].title).toBe("Revised title");
-    expect((await changePublication(db,"resource",created.id,4,"archive",adminId)).ok).toBe(true);
+    const workspace=await getContentWorkspace(db,"resource",created.id);
+    expect(workspace?.draft).toBeNull();
+    expect(workspace?.published?.title).toBe("Revised title");
+    expect(workspace?.history).toHaveLength(2);
+    expect(await getContentWorkspace(db,"service",created.id)).toBeNull();
+    const first=workspace!.history[1].id;
+    expect(await restoreContent(db,"resource",created.id,4,first,randomUUID())).toEqual({ok:false,reason:"not_authorized"});
+    expect(await restoreContent(db,"resource",created.id,3,first,adminId)).toEqual({ok:false,reason:"conflict"});
+    expect(await restoreContent(db,"resource",created.id,4,randomUUID(),adminId)).toEqual({ok:false,reason:"not_found"});
+    expect(await restoreContent(db,"resource",created.id,4,first,adminId)).toEqual({ok:true,id:created.id,version:5});
+    const restored=await getContentWorkspace(db,"resource",created.id);
+    expect(restored?.draft?.title).toBe("Original title");
+    expect(restored?.draft?.id).not.toBe(first);
+    expect(restored?.published?.title).toBe("Revised title");
+    expect(await getPublishedContent(db,"resource",draft.slug)).toMatchObject({title:"Revised title"});
+    expect((await listAudit(db,1)).items).toEqual(expect.arrayContaining([expect.objectContaining({actor:"Integration Administrator",action:"site_content.restored_as_draft",targetId:created.id,version:5})]));
+    expect((await changePublication(db,"resource",created.id,5,"archive",adminId)).ok).toBe(true);
+    expect(await getPublishedContent(db,"resource",draft.slug)).toBeNull();
     expect(await listContent(db,"resource",true)).toEqual([]);
     const revisions=await setupDatabase().query("SELECT title,created_by_admin_id FROM app.site_content_revisions WHERE item_id=$1 ORDER BY version",[created.id]);
-    expect(revisions.rows).toEqual([{title:"Original title",created_by_admin_id:adminId},{title:"Revised title",created_by_admin_id:adminId}]);
+    expect(revisions.rows).toEqual([{title:"Original title",created_by_admin_id:adminId},{title:"Revised title",created_by_admin_id:adminId},{title:"Original title",created_by_admin_id:adminId}]);
     const privileges=await db.execute(sql`SELECT has_table_privilege('tgg_hub_app_runtime','app.site_content_revisions','UPDATE') AS edit_revision,has_table_privilege('tgg_hub_auth_runtime','app.site_content_revisions','SELECT') AS auth_read`);
     expect(privileges.rows[0]).toEqual({edit_revision:false,auth_read:false});
   });
@@ -373,6 +392,27 @@ databaseDescribe("Organisation PostgreSQL persistence", () => {
     expect((await repo.workspace(created.id,adminId))?.draft?.snapshot).toEqual(seed);
     expect(await repo.publicDetail(seed.slug)).toBeNull();
     expect(await countRows("app.audit_events","target_id",created.id)).toBeGreaterThan(5);
+  });
+
+  it("ranks exact titles first and searches partial public classification terms without exposing drafts",async()=>{
+    const db=appConnection!.db,repo=createPortfolioPersistence(db);
+    const seed=getPortfolioSeed()[0].snapshot;
+    const fixtures=[
+      {...seed,slug:"exact-search-fixture",name:"Example",featured:false,categories:["UniqueCategoryXYZ"]},
+      {...seed,slug:"prefix-search-fixture",name:"Example project",featured:true},
+      {...seed,slug:"metadata-search-fixture",name:"Other record",summary:"Example is discussed here",featured:true},
+    ];
+    for(const snapshot of fixtures){
+      const created=await repo.createDraft(snapshot,adminId);
+      if(!created.ok)throw Error("Fixture failed");
+      const w=await repo.workspace(created.id,adminId);
+      expect((await repo.publish(created.id,1,w!.draft!.id,adminId)).ok).toBe(true);
+    }
+    const draft=await repo.createDraft({...seed,slug:"private-search-fixture",name:"Example",categories:["UniqueCategoryXYZ"]},adminId);
+    expect(draft.ok).toBe(true);
+    const result=await repo.listPublic(parsePortfolioQuery({q:"eXaMpLe"}));
+    expect(result.items.map(x=>x.slug)).toEqual(["exact-search-fixture","prefix-search-fixture","metadata-search-fixture"]);
+    expect((await repo.listPublic(parsePortfolioQuery({q:"categoryxyz"}))).items.map(x=>x.slug)).toEqual(["exact-search-fixture"]);
   });
 
   it("imports all 17 reviewed portfolio candidates as private drafts with type-specific details",async()=>{

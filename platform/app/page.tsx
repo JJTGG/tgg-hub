@@ -1,7 +1,7 @@
 import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "../src/components/public-site-chrome";
 import { loadPublicOrganisationSite } from "../src/server/modules/organisation/infrastructure/public-organisation-runtime";
 import { getPublicHomepageSections } from "../src/components/public-homepage-sections";
-import { loadPublicPortfolio } from "../src/server/modules/portfolio/infrastructure/public-portfolio-runtime";
+import { loadPublicPortfolio,loadPublicShowcase } from "../src/server/modules/portfolio/infrastructure/public-portfolio-runtime";
 import { parsePortfolioQuery } from "../src/server/modules/portfolio/application/portfolio-discovery";
 import { lifecycleLabel } from "../src/server/modules/portfolio/domain/portfolio-snapshot";
 import { PublicProductVisual } from "../src/components/public-product-visual";
@@ -16,9 +16,11 @@ const areas = [
   { href:"/resources", title:"Resources", description:"Documentation, guides and technical material." },
 ];
 
-function ProductShowcase(){
+function ProductShowcase({published}:{published:readonly {slug:string;name:string}[]}){
+  const eligible=publicProductShowcase.flatMap(item=>{const match=published.find(p=>p.slug===item.slug);return match?[{...item,name:match.name}]:[];});
+  if(!eligible.length)return null;
   return <div className="public-showcase" aria-label="Examples of existing public websites">
-    {publicProductShowcase.map((item,index)=><a className={"public-showcase-item showcase-"+item.slug} href={item.href} key={item.slug}>
+    {eligible.map((item,index)=><a className={"public-showcase-item showcase-"+item.slug} href={item.href} key={item.slug}>
       <PublicProductVisual slug={item.slug} priority={index===0}/>
       <div className="public-showcase-caption"><div><strong>{item.name}</strong><span>{item.description}</span></div><span className="public-arrow" aria-hidden="true">↗</span></div>
     </a>)}
@@ -26,8 +28,8 @@ function ProductShowcase(){
 }
 
 export default async function PlatformHome() {
-  const [{site},portfolio] = await Promise.all([
-    loadPublicOrganisationSite(),loadPublicPortfolio(parsePortfolioQuery({})),
+  const [{site},portfolio,showcase] = await Promise.all([
+    loadPublicOrganisationSite(),loadPublicPortfolio(parsePortfolioQuery({})),loadPublicShowcase(publicProductShowcase.map(item=>item.slug)),
   ]);
   const profile = site.organisation;
   const sections = getPublicHomepageSections(site);
@@ -43,7 +45,7 @@ export default async function PlatformHome() {
           <p className="public-hero-summary">{profile?.summary || "We build independent software products, explore new technology and collaborate on digital experiences that solve real problems."}</p>
           <div className="public-hero-actions"><a href="/portfolio" className="public-action public-action-primary">Explore our work <span aria-hidden="true">→</span></a><a href="/contact" className="public-action public-action-outline">Get in touch <span aria-hidden="true">↗</span></a></div>
         </div>
-        <ProductShowcase/>
+        <ProductShowcase published={showcase}/>
       </section>
       {sections.map(section=>{
         if(section.key==="platform-areas") return <div key={section.key}>

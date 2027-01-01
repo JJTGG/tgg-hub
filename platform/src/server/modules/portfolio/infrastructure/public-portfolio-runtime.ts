@@ -19,3 +19,9 @@ export async function loadPublicPortfolio(query:PortfolioQuery) {
   return {available:result.available,...(result.data??{items:[],total:0,facets:emptyFacets})};
 }
 export function loadPublicPortfolioDetail(slug:string) {return read(r=>r.publicDetail(slug));}
+
+/** Resolve curated visuals through current public publication pointers. */
+export async function loadPublicShowcase(slugs:readonly string[]){
+ const result=await read(async repository=>Promise.all(slugs.map(async slug=>({slug,detail:await repository.publicDetail(slug)}))));
+ return result.data?.flatMap(({slug,detail})=>detail?.canonicalSlug===slug?[{slug,name:detail.snapshot.name}]:[])??[];
+}

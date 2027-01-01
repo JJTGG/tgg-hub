@@ -1,10 +1,18 @@
 import {env} from "cloudflare:workers";
 import {connectAppDatabase} from "../../../db/connection";
-import {sql} from "drizzle-orm";
-import {type Kind,seedContent} from "../domain/content";
-import {listContent} from "./content-persistence";
-export async function publicContent(kind:Kind){
+import {type Kind} from "../domain/content";
+import {getPublishedContent,listContent} from "./content-persistence";
+
+async function read<T>(operation:(db:Awaited<ReturnType<typeof connectAppDatabase>>["db"])=>Promise<T>):Promise<{available:true;data:T}|{available:false;data:null}>{
  let connection:Awaited<ReturnType<typeof connectAppDatabase>>|undefined;
- try{if(!env.HYPERDRIVE_APP)return [];connection=await connectAppDatabase(env.HYPERDRIVE_APP);const available=await connection.db.execute(sql`SELECT to_regclass('app.site_content_items') IS NOT NULL AS ready`);const items=available.rows[0]?.ready===true?await listContent(connection.db,kind,true):seedContent.filter(x=>x.kind===kind);return items.map(x=>({title:x.title,description:x.description,href:x.href??undefined}));}
- catch{return [];}finally{await connection?.close().catch(()=>{});}
+ try{
+  if(!env.HYPERDRIVE_APP?.connectionString)return {available:false,data:null};
+  connection=await connectAppDatabase(env.HYPERDRIVE_APP);
+  return {available:true,data:await operation(connection.db)};
+ }catch{return {available:false,data:null};}finally{await connection?.close().catch(()=>{});}
 }
+export async function publicContent(kind:Kind){
+ const result=await read(db=>listContent(db,kind,true));
+ return {available:result.available,entries:(result.data??[]).map(x=>({slug:x.slug,title:x.title,description:x.description,href:x.href??undefined}))};
+}
+export function publicContentDetail(kind:Kind,slug:string){return read(db=>getPublishedContent(db,kind,slug));}
