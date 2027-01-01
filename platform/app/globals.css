@@ -261,3 +261,45 @@ details[open]>.public-filter-toggle::after{content:"−";}
 
 @media(max-width:600px){.topic-partnerships .public-topic{grid-template-columns:1fr;gap:0}}
 .public-showcase-item:focus-visible{outline-offset:3px;}
+
+
+/* Explicit user preference; the existing light appearance remains the default. */
+.appearance-control{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;flex-wrap:wrap;}
+.appearance-control select{border:1px solid #b9c8da;border-radius:7px;padding:7px 10px;background:#fff;color:#101820;font:inherit;}
+.public-footer .appearance-control select{background:#1f2b38;color:#e7eef8;border-color:#53657a;}
+.public-brand .brand-on-dark{display:none;}
+html[data-appearance="dark"]{color-scheme:dark;background:#0c1420;color:#e8eef7;}
+html[data-appearance="dark"] body:has(.public-shell){background:#0c1420;}
+html[data-appearance="dark"] .public-shell{
+ --ink:#e8eef7;--paper:#0c1420;--surface:#18283a;--line:#34465b;--muted:#b4c3d6;--cobalt:#8bc3ff;
+}
+html[data-appearance="dark"] .public-brand .brand-on-light{display:none;}
+html[data-appearance="dark"] .public-brand .brand-on-dark{display:block;}
+html[data-appearance="dark"] :is(.public-menu-toggle,.public-mobile-links,.public-showcase-item,.public-work-card,.public-portfolio-entry,.public-contact-form,.public-portfolio-form,.public-action-outline){background:#152235;color:#e8eef7;border-color:#34465b;}
+html[data-appearance="dark"] .public-showcase{background:#162336;}
+html[data-appearance="dark"] .public-showcase::before{background:linear-gradient(145deg,#1b2d44,#203c60);}
+html[data-appearance="dark"] .public-area:hover{background:#233953;}
+html[data-appearance="dark"] .public-area:first-child{background:#176bce;color:#fff;}
+html[data-appearance="dark"] .public-area:first-child:hover{background:#1255a5;}
+html[data-appearance="dark"] :is(.public-footer,.public-editorial,.public-contact-panel){background:#050d18;color:#f3f7ff;}
+html[data-appearance="dark"] .public-action-primary,html[data-appearance="dark"] .public-nav-desktop .public-nav-contact{background:#176bce;border-color:#176bce;color:#fff;}
+html[data-appearance="dark"] .public-action-primary:hover,html[data-appearance="dark"] .public-nav-desktop .public-nav-contact:hover{background:#1255a5;border-color:#1255a5;color:#fff;}
+html[data-appearance="dark"] .public-contact-fields :is(input,select,textarea){border-color:#52657c;}
+html[data-appearance="dark"] .appearance-control select{background:#152235;color:#e8eef7;border-color:#52657c;}
+html[data-appearance="dark"] :is(.bg-white,.bg-slate-50,.bg-slate-100){background-color:#152235;}
+html[data-appearance="dark"] :is(.bg-blue-50,.bg-blue-100){background-color:#1b385d;}
+html[data-appearance="dark"] :is(.bg-red-50,.bg-red-100){background-color:#4b2529;}
+html[data-appearance="dark"] :is(.bg-green-50,.bg-green-100){background-color:#1b3d30;}
+html[data-appearance="dark"] :is(.text-black,.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700){color:#e8eef7;}
+html[data-appearance="dark"] :is(.text-slate-600,.text-slate-500,.text-slate-400){color:#b4c3d6;}
+html[data-appearance="dark"] :is(.text-blue-900,.text-blue-800,.text-blue-700,.text-blue-600){color:#8bc3ff;}
+html[data-appearance="dark"] :is(.text-red-900,.text-red-800,.text-red-700,.text-red-600){color:#ffb4ba;}
+html[data-appearance="dark"] :is(.text-green-900,.text-green-800,.text-green-700,.text-green-600){color:#a9e9c6;}
+html[data-appearance="dark"] :is(.text-amber-900,.text-amber-800,.text-amber-700){color:#f6d38b;}
+html[data-appearance="dark"] :is(.border-slate-100,.border-slate-200,.border-slate-300,.border-slate-400,.divide-slate-200,.border,.border-b,.border-t){border-color:#34465b;}
+html[data-appearance="dark"] :is(input,select,textarea):not([type=checkbox]):not([type=radio]){background-color:#0c1420;color:#e8eef7;border-color:#52657c;}
+html[data-appearance="dark"] :is(input,textarea)::placeholder{color:#a5b6ca;}
+html[data-appearance="dark"] :is(.hover\:bg-white,.hover\:bg-slate-50,.hover\:bg-slate-100):hover{background:#22364c;}
+html[data-appearance="dark"] :is(.hover\:bg-blue-50,.focus-visible\:bg-blue-50):is(:hover,:focus-visible){background:#24466d;}
+html[data-appearance="dark"] :is(.hover\:text-blue-700,.hover\:text-blue-800):hover{color:#a7d1ff;}
+html[data-appearance="dark"] :focus-visible{outline-color:#8bc3ff;}

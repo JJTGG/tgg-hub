@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useId,useState} from "react";
-import {isSlug} from "../server/modules/portfolio/domain/portfolio-snapshot";
+import {isSlug,isRecord} from "../server/modules/portfolio/domain/portfolio-snapshot";
 type Suggestion={slug:string;name:string;type:string};
 export function PortfolioSearchInput({initialQuery,inputClass}:{initialQuery:string;inputClass:string}){
  const [value,setValue]=useState(initialQuery),[edited,setEdited]=useState(false),[suggestions,setSuggestions]=useState<Suggestion[]>([]),[active,setActive]=useState(false);
@@ -15,9 +15,10 @@ export function PortfolioSearchInput({initialQuery,inputClass}:{initialQuery:str
     const params=new URLSearchParams({q,limit:"8"});
     const response=await fetch("/api/v1/portfolio?"+params,{signal:controller.signal,cache:"no-store",credentials:"omit"});
     if(!response.ok)return;
-    const data:unknown=(await response.json()).data;
+    const result:unknown=await response.json();
+    const data=isRecord(result)?result.data:null;
     if(!Array.isArray(data))return;
-    const items=data.filter((v):v is Suggestion=>v!==null&&typeof v==="object"&&isSlug(v.slug)&&typeof v.name==="string"&&(v.type==="product"||v.type==="project")).slice(0,8);
+    const items=data.filter((v):v is Suggestion=>isRecord(v)&&isSlug(v.slug)&&typeof v.name==="string"&&(v.type==="product"||v.type==="project")).slice(0,8);
     if(!controller.signal.aborted)setSuggestions(items);
    }catch{/* Conventional form submission remains available. */}
   },300);

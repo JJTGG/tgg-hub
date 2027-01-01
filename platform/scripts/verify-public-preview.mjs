@@ -172,6 +172,27 @@ try {
         }
         console.log(`PASS ${width}px ${detail.route}`);
       }
+      if(width===390){
+        // Explicit appearance choice persists between public documents.
+        await page.goto(new URL("/",url).href,{waitUntil:"domcontentloaded"});
+        const theme=page.getByRole("combobox",{name:"Appearance"});
+        await theme.selectOption("dark");
+        await page.waitForFunction(()=>document.documentElement.dataset.appearance==="dark");
+        await page.goto(new URL("/portfolio",url).href,{waitUntil:"domcontentloaded"});
+        await page.waitForFunction(()=>document.documentElement.dataset.appearance==="dark");
+        assert.equal(await page.locator(".public-shell").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(12, 20, 32)");
+        assert(await page.locator(".public-brand .brand-on-dark").isVisible());
+        assert(!(await page.locator(".public-brand .brand-on-light").isVisible()));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+        await page.emulateMedia({colorScheme:"light"});
+        await page.getByRole("combobox",{name:"Appearance"}).selectOption("system");
+        await page.waitForFunction(()=>document.documentElement.dataset.appearance==="light");
+        await page.emulateMedia({colorScheme:"dark"});
+        await page.waitForFunction(()=>document.documentElement.dataset.appearance==="dark");
+        await page.getByRole("combobox",{name:"Appearance"}).selectOption("light");
+        await page.waitForFunction(()=>document.documentElement.dataset.appearance==="light");
+        console.log("PASS appearance choice, persistence, system preference, dark branding and layout");
+      }
     } finally { await page.close(); }
   }
 } finally { await browser.close(); }

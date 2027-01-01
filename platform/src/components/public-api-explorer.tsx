@@ -1,5 +1,6 @@
 "use client";
 import {useState,useRef,type FormEvent,useEffect} from "react";
+import {isRecord} from "../server/modules/portfolio/domain/portfolio-snapshot";
 const resources=["organisation","portfolio","services","partnerships","resources","classifications","relationships","openapi.json"] as const;
 type Resource=typeof resources[number];
 const singular=(r:Resource)=>r==="organisation"||r==="openapi.json";
@@ -15,9 +16,9 @@ export function PublicApiExplorer(){
   const controller=new AbortController();active.current=controller;setBusy(true);setError("");setResult(null);
   try{
    const response=await fetch(path,{signal:controller.signal,credentials:"omit",headers:{Accept:"application/json"},cache:"no-store"});
-   const value=await response.json();
-   const next:unknown=value?.pagination?.nextCursor;
-   if(!controller.signal.aborted)setResult({path,status:response.status,body:JSON.stringify(value,null,2),cursor:typeof next==="string"?next:null});
+   const value:unknown=await response.json();
+   const next=isRecord(value)&&isRecord(value.pagination)?value.pagination.nextCursor:null;
+   if(!controller.signal.aborted)setResult({path,status:response.status,body:JSON.stringify(value,null,2)??"",cursor:typeof next==="string"?next:null});
   }catch{if(!controller.signal.aborted)setError("The request could not be completed.");}
   finally{if(active.current===controller){active.current=null;if(!controller.signal.aborted)setBusy(false);}}
  }

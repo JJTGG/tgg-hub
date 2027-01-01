@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AppearanceProvider } from "@/src/components/appearance";
 
 export const metadata: Metadata = {
   title: {
@@ -21,8 +22,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body><AppearanceProvider>{children}</AppearanceProvider></body>
     </html>
   );
 }

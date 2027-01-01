@@ -1,4 +1,5 @@
 import type { PublicOrganisationSite } from "../server/modules/organisation/application/get-public-organisation-experience";
+import { AppearanceControl } from "./appearance";
 import { PublicNavigation } from "./public-site-navigation";
 import { getPublicNavigation } from "./public-navigation";
 
@@ -12,7 +13,7 @@ export function PublicSiteHeader({activePath,includePrinciples=false,site}:Publi
   const name = site?.organisation?.name ?? "TGG HUB";
   return <header className="public-header">
     <a href="/" aria-label={name + " home"} className="public-brand">
-      <img src="/brand/tgg-hub-lockup-light.svg" alt={name} width="1200" height="360"/>
+      <img className="brand-on-light" src="/brand/tgg-hub-lockup-light.svg" alt={name} width="1200" height="360"/><img className="brand-on-dark" src="/brand/tgg-hub-lockup-dark.svg" alt={name} width="1200" height="360"/>
     </a>
     <PublicNavigation activePath={activePath} includePrinciples={includePrinciples} publishedItems={site?.configuration?.navigation}/>
   </header>;
@@ -34,6 +35,6 @@ export function PublicSiteFooter({site}:{readonly site?:PublicOrganisationSite})
       {groups.map(group=><nav key={group} aria-label={group}><h2>{group}</h2><ul>{links.filter(link=>link.group===group).map((link,i)=><li key={i+":"+link.href}><a href={link.href}>{link.label}</a></li>)}</ul></nav>)}
       <div><h2>Get in touch</h2><ul><li><a href="/contact">Contact TGG HUB</a></li>{channels.map((channel,i)=><li key={i+":"+channel.href}><a href={channel.href}>{channel.label}</a></li>)}</ul></div>
     </div>
-    <div className="public-footer-bottom"><span>© {new Date().getUTCFullYear()} {name}</span><a href="/about">About the organisation</a></div>
+    <div className="public-footer-bottom"><AppearanceControl/><span>© {new Date().getUTCFullYear()} {name}</span><a href="/about">About the organisation</a></div>
   </footer>;
 }

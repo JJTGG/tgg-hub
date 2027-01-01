@@ -1,5 +1,6 @@
 "use client";
 
+import { AppearanceControl } from "./appearance";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { hasEnquiryPermission } from "../server/modules/enquiries/domain/enquiry";
@@ -116,7 +117,8 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
             <a href="/admin" className="text-lg font-semibold tracking-tight text-slate-950">TGG HUB <span className="font-normal text-slate-500">Administration</span></a>
             <p className="mt-1 text-xs text-slate-500">Private workspace</p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <AppearanceControl/>
             <span className="hidden text-sm text-slate-600 sm:inline">{principal.displayName}</span>
             <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50">
               Sign out
