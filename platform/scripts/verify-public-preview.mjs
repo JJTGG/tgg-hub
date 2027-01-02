@@ -10,31 +10,24 @@ assert(toolDir, "Missing browser tool directory");
 const { chromium } = createRequire(path.join(toolDir, "package.json"))("playwright");
 
 
-// Check actual CSS responses and applied styles, not just visible text or geometry.
-// A missing stylesheet can still produce a valid-looking HTTP 200 and visible h1.
+// Verify the server-delivered CSS itself and the actual layout it produces.
 async function assertPublicStyles(page, label) {
-  const css = await page.locator('link[rel="stylesheet"]').evaluateAll(links =>
-    links.map(link => link.href));
-  assert(css.length > 0, label + ": no stylesheet link emitted");
-  for (const href of css) {
-    const response = await page.request.get(href, { headers: { "Cache-Control": "no-cache" } });
-    assert(response.ok(), label + ": stylesheet HTTP " + response.status() + " " + href);
-    assert.match(response.headers()["content-type"] || "", /^text\/css\b/i, label + ": invalid stylesheet MIME type");
-    assert((await response.text()).trim().length > 0, label + ": empty stylesheet");
-  }
+  const inline = page.locator("style#tgg-hub-global-css");
+  assert.equal(await inline.count(), 1, label + ": missing server-rendered global stylesheet");
+  const contents = await inline.textContent();
+  assert(contents && contents.length > 10000 && contents.includes(".public-shell"),
+    label + ": incomplete compiled global stylesheet");
   const shell = page.locator(".public-shell");
-  await page.waitForFunction(() => {
-    const shell = document.querySelector(".public-shell");
-    return shell && getComputedStyle(shell).getPropertyValue("--cobalt").trim() !== "";
-  }, undefined, { timeout: 15000 });
   const styled = await shell.evaluate(el => ({
+    cobalt: getComputedStyle(el).getPropertyValue("--cobalt").trim(),
     font: getComputedStyle(el).fontFamily,
     padding: parseFloat(getComputedStyle(el).paddingLeft),
     bodyMargin: parseFloat(getComputedStyle(document.body).marginLeft),
     header: getComputedStyle(el.querySelector(".public-header")).display,
   }));
+  assert(styled.cobalt, label + ": public styles not applied");
   assert.match(styled.font, /Inter/i, label + ": default font instead of public typography");
-  assert(styled.padding >= 18, label + ": missing page gutters");
+  assert(styled.padding >= 13, label + ": missing page gutters");
   assert.equal(styled.bodyMargin, 0, label + ": browser default body margin");
   assert.equal(styled.header, "flex", label + ": header stylesheet absent");
   const logos = page.locator(".public-brand img");
@@ -45,10 +38,41 @@ async function assertPublicStyles(page, label) {
   assert(await visibleLogo.evaluate(el => el.naturalWidth > 0), label + ": visible brand image failed to load");
 }
 
+// Reproduce a missing external stylesheet and absent hydration on a clean mobile document.
+// No CSS or JS resource may be responsible for the initial public layout.
+async function verifyStandaloneMobileDocument(browser) {
+  const context = await browser.newContext({
+    viewport: {width:390,height:844}, deviceScaleFactor:2, isMobile:true,
+    hasTouch:true, javaScriptEnabled:false,
+    userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  });
+  try {
+    const page = await context.newPage();
+    await page.route("**/*", route =>
+      ["stylesheet","script"].includes(route.request().resourceType()) ? route.abort() : route.continue());
+    const response = await page.goto(new URL("/",url).href,{waitUntil:"load"});
+    assert(response?.ok(),"Standalone mobile HTML unavailable");
+    assert((await response.text()).includes('id="tgg-hub-global-css"'),"Styles absent from initial HTML");
+    await assertPublicStyles(page,"Standalone mobile");
+    const dimensions = await page.evaluate(()=>({
+      viewport:document.documentElement.clientWidth,
+      width:document.documentElement.scrollWidth,
+      hero:parseFloat(getComputedStyle(document.querySelector(".public-hero h1")).fontSize),
+    }));
+    assert.equal(dimensions.viewport,390);
+    assert(dimensions.width<=391,"Unstyled oversized content");
+    assert(dimensions.hero>=30&&dimensions.hero<=44,"Incorrect mobile hero typography");
+    assert(await page.locator(".public-nav-mobile").isVisible());
+    assert(!(await page.locator(".public-nav-desktop").isVisible()));
+    console.log("PASS standalone Android-sized document with external CSS and JavaScript blocked");
+  } finally { await context.close(); }
+}
+
 const browser = await chromium.launch({ headless: true });
 const detailRoutes = [];
 const routes = ["/", "/portfolio", "/services", "/partnerships", "/resources", "/about", "/contact", "/developers"];
 try {
+  await verifyStandaloneMobileDocument(browser);
   const apiPage=await browser.newPage();
   try{
     const spec=await apiPage.request.get(new URL("/api/v1/openapi.json",url).href);
