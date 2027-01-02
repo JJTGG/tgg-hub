@@ -71,6 +71,13 @@
       "when": 1798600000000,
       "tag": "0009_public_api_relationships",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798776000000,
+      "tag": "0010_structured_content",
+      "breakpoints": true
     }
   ]
 }

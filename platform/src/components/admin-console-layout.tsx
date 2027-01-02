@@ -145,6 +145,7 @@ export function AdminConsoleLayout({ children }: { readonly children: ReactNode 
           {principal.grants.some(g=>g.moduleKey==="platform"&&g.role==="owner")&&<a href="/admin/audit" aria-current={pathname==="/admin/audit"?"page":undefined} className={pathname==="/admin/audit"?"rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800":"rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Audit history</a>}
           {principal.grants.some(g=>g.moduleKey==="platform"&&g.role==="owner")&&<a href="/admin/media" aria-current={pathname==="/admin/media"?"page":undefined} className={pathname==="/admin/media"?"rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800":"rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Media library</a>}
           {principal.grants.some(g=>g.moduleKey==="platform"&&g.role==="owner")&&<a href="/admin/relationships" aria-current={pathname==="/admin/relationships"?"page":undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white">Relationships</a>}
+          {principal.grants.some(g=>g.moduleKey==="platform"&&g.role==="owner")&&<a href="/admin/partners" aria-current={pathname==="/admin/partners"?"page":undefined} className={pathname==="/admin/partners"?"rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800":"rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-white"}>Verified partnerships</a>}
         </nav>
         <main className="min-w-0">{children}</main>
       </div>

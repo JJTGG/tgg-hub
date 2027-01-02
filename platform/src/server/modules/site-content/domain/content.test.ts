@@ -9,6 +9,10 @@ describe("content registries",()=>{
   expect(parseDraft({...draft,slug:"Mixed Case"})).toBeNull();
   expect(parseDraft({...draft,title:" "})).toBeNull();
  });
+ it("validates and trims details by kind",()=>{
+  expect(parseDraft({...draft,details:{scope:"  Website build  ",pricingModel:" "}})?.details).toEqual({scope:"Website build"});
+  for(const details of [{author:"Other kind"},{privateNotes:"Never public"},{scope:123},{scope:"x".repeat(2001)},[],null,JSON.parse('{"__proto__":"x"}')])expect(parseDraft({...draft,details})).toBeNull();
+ });
  it("separates editor and publisher grants",()=>{
   const editor=[{moduleKey:"services",role:"editor"}];
   expect(canManage(editor,"service")).toBe(true);

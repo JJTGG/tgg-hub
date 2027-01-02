@@ -1,7 +1,24 @@
 export const kinds=["service","partnership","resource"] as const;
 export type Kind=typeof kinds[number];
 export const validKind=(v:unknown):v is Kind=>typeof v==="string"&&(kinds as readonly string[]).includes(v);
-export type ContentDraft={kind:Kind;slug:string;title:string;description:string;href:string|null};
+export type ContentDetails=Record<string,string>;
+export const detailFields={
+ service:[["scope","Scope"],["deliverables","Deliverables"],["exclusions","Exclusions"],["intendedCustomers","Who it is for"],["engagementProcess","Engagement process"],["pricingModel","Pricing model"],["availability","Availability"]],
+ partnership:[["category","Collaboration category"],["proposedScope","Proposed scope"],["contributions","Contributions"],["mutualBenefits","Mutual benefits"],["opportunityStatus","Opportunity status"]],
+ resource:[["resourceType","Resource type"],["author","Author"],["attribution","Attribution"],["licence","Licence"],["body","Resource content"],["citation","Citation"]]
+} as const;
+export function parseContentDetails(kind:Kind,value:unknown):ContentDetails|null{
+ if(value===undefined)return {};
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const allowed=new Set<string>(detailFields[kind].map(([key])=>key));
+ const result:ContentDetails={};
+ for(const [key,raw] of Object.entries(value)){
+  if(!allowed.has(key)||typeof raw!=="string"||raw.length>2000||/\u0000/.test(raw))return null;
+  if(raw.trim())result[key]=raw.trim();
+ }
+ return new TextEncoder().encode(JSON.stringify(result)).byteLength<=48_000?result:null;
+}
+export type ContentDraft={kind:Kind;slug:string;title:string;description:string;href:string|null;details?:ContentDetails};
 export function parseDraft(value:unknown):ContentDraft|null{
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  const v=value as Record<string,unknown>;
@@ -12,7 +29,8 @@ export function parseDraft(value:unknown):ContentDraft|null{
   if(!(/^\/(?!\/)/.test(v.href))){try{const u=new URL(v.href);if(u.protocol!=="https:"||u.username||u.password)return null;}catch{return null;}}
   href=v.href;
  }
- return {kind:v.kind,slug:v.slug,title:v.title.trim(),description:v.description.trim(),href};
+ const details=parseContentDetails(v.kind,v.details);if(!details)return null;
+ return {kind:v.kind,slug:v.slug,title:v.title.trim(),description:v.description.trim(),href,details};
 }
 export function canManage(grants:readonly {moduleKey:string;role:string}[],kind:Kind,publish=false){
  const moduleKey={service:"services",partnership:"partnerships",resource:"resources"}[kind];
