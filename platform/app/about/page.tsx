@@ -20,8 +20,8 @@ export default async function AboutPage(){
  const description=profile?.description?.trim()??"";
  const about=profile?.aboutContent?.trim()??"";
  const narrative=[description,about].filter((v,i,a)=>v&&v!==summary.trim()&&a.indexOf(v)===i);
- return <><SkipToContent/><div className="public-shell"><PublicSiteHeader activePath="/about" site={site}/><main id="main-content">
- <header className="public-page-intro"><p className="public-kicker">About TGG HUB</p><h1>An independent technology organisation.</h1><p>{summary}</p></header>
+ return <><SkipToContent/><div className="public-shell"><PublicSiteHeader activePath="/about" site={site}/><main id="main-content" className="public-about-main">
+ <header className="public-page-intro"><p className="public-kicker">About TGG HUB</p><h1>Independent technology, built with purpose.</h1><p>{summary}</p></header>
  {narrative.length>0&&<section className="public-section"><div className="public-section-heading"><h2>Who we are</h2></div>{narrative.map((v,i)=><p className="public-prose" key={i}>{v}</p>)}</section>}
  <section className="public-section"><div className="public-section-heading"><h2>Mission and direction</h2></div><div className="public-home-list"><article><h3>Our mission</h3><p>Build useful technology that addresses practical needs, and make it easier for people and organisations to discover, use and collaborate on that work.</p></article><article><h3>Our vision</h3><p>Develop a sustainable, independent technology ecosystem in which products and organisations can interoperate without sacrificing their autonomy.</p></article></div></section>
  <section className="public-section"><div className="public-section-heading"><h2>How we operate</h2></div><p className="public-prose">TGG HUB provides a shared organisational home for distinct product initiatives, engineering projects, commercial activities and research. Public portfolio records distinguish products from projects and identify their lifecycle and attribution.</p><div className="public-home-list">{focus.map(x=><article key={x.title}><h3>{x.title}</h3><p>{x.description}</p></article>)}</div></section>
