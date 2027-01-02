@@ -9,6 +9,42 @@ assert(url && /^https:\/\/development-platform-tgg-hub-platform\.[a-z0-9-]+\.wor
 assert(toolDir, "Missing browser tool directory");
 const { chromium } = createRequire(path.join(toolDir, "package.json"))("playwright");
 
+
+// Check actual CSS responses and applied styles, not just visible text or geometry.
+// A missing stylesheet can still produce a valid-looking HTTP 200 and visible h1.
+async function assertPublicStyles(page, label) {
+  const css = await page.locator('link[rel="stylesheet"]').evaluateAll(links =>
+    links.map(link => link.href));
+  assert(css.length > 0, label + ": no stylesheet link emitted");
+  for (const href of css) {
+    const response = await page.request.get(href, { headers: { "Cache-Control": "no-cache" } });
+    assert(response.ok(), label + ": stylesheet HTTP " + response.status() + " " + href);
+    assert.match(response.headers()["content-type"] || "", /^text\/css\b/i, label + ": invalid stylesheet MIME type");
+    assert((await response.text()).trim().length > 0, label + ": empty stylesheet");
+  }
+  const shell = page.locator(".public-shell");
+  await page.waitForFunction(() => {
+    const shell = document.querySelector(".public-shell");
+    return shell && getComputedStyle(shell).getPropertyValue("--cobalt").trim() !== "";
+  }, undefined, { timeout: 15000 });
+  const styled = await shell.evaluate(el => ({
+    font: getComputedStyle(el).fontFamily,
+    padding: parseFloat(getComputedStyle(el).paddingLeft),
+    bodyMargin: parseFloat(getComputedStyle(document.body).marginLeft),
+    header: getComputedStyle(el.querySelector(".public-header")).display,
+  }));
+  assert.match(styled.font, /Inter/i, label + ": default font instead of public typography");
+  assert(styled.padding >= 18, label + ": missing page gutters");
+  assert.equal(styled.bodyMargin, 0, label + ": browser default body margin");
+  assert.equal(styled.header, "flex", label + ": header stylesheet absent");
+  const logos = page.locator(".public-brand img");
+  assert.equal(await logos.count(), 2, label + ": expected theme-specific brand images");
+  assert.equal(await logos.filter({visible:true}).count(), 1, label + ": both or neither brand images visible");
+  const visibleLogo = logos.filter({visible:true});
+  await visibleLogo.evaluate(async el => { await el.decode(); });
+  assert(await visibleLogo.evaluate(el => el.naturalWidth > 0), label + ": visible brand image failed to load");
+}
+
 const browser = await chromium.launch({ headless: true });
 const detailRoutes = [];
 const routes = ["/", "/portfolio", "/services", "/partnerships", "/resources", "/about", "/contact", "/developers"];
@@ -64,6 +100,7 @@ try {
         assert(response?.ok(), `${width}px ${route}: HTTP error`);
         await page.locator("main h1").waitFor({state:"visible"});
         await page.evaluate(() => document.fonts.ready);
+        await assertPublicStyles(page, `${width}px ${route}`);
         const dimensions = await page.evaluate(() => ({
           viewport: document.documentElement.clientWidth,
           content: document.documentElement.scrollWidth,
@@ -159,6 +196,7 @@ try {
         const response=await page.goto(new URL(detail.route,url).href,{waitUntil:"domcontentloaded"});
         assert(response?.ok(),detail.route+" unavailable");
         assert.equal(await page.locator("main h1").textContent(),detail.title);
+        await assertPublicStyles(page, `${width}px ${detail.route}`);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
         if(width===390&&detail.resource!=="resources"){
           const form=page.locator(".public-contact-form");
