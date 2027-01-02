@@ -1,74 +1,54 @@
 import { PublicSiteFooter, PublicSiteHeader, SkipToContent } from "../src/components/public-site-chrome";
 import { loadPublicOrganisationSite } from "../src/server/modules/organisation/infrastructure/public-organisation-runtime";
 import { getPublicHomepageSections } from "../src/components/public-homepage-sections";
-import { loadPublicPortfolio,loadPublicShowcase } from "../src/server/modules/portfolio/infrastructure/public-portfolio-runtime";
+import { loadPublicPortfolio } from "../src/server/modules/portfolio/infrastructure/public-portfolio-runtime";
 import { parsePortfolioQuery } from "../src/server/modules/portfolio/application/portfolio-discovery";
 import { lifecycleLabel } from "../src/server/modules/portfolio/domain/portfolio-snapshot";
 import { PublicProductVisual } from "../src/components/public-product-visual";
-import { getPortfolioMedia, publicProductShowcase } from "../src/components/portfolio-media";
+import { getPortfolioMedia } from "../src/components/portfolio-media";
+import { publicContent } from "../src/server/modules/site-content/infrastructure/public-content";
 
 export const dynamic = "force-dynamic";
-
-const areas = [
-  { href:"/portfolio", title:"Products & projects", description:"Independent software, experiments and engineering work." },
-  { href:"/services", title:"Services", description:"Websites, applications and digital engineering." },
-  { href:"/partnerships", title:"Partnerships", description:"Collaborate on technology, integrations and new ideas." },
-  { href:"/resources", title:"Resources", description:"Documentation, guides and technical material." },
+const focus=[
+ {title:"Independent products",description:"Software with its own purpose, identity and development path, from digital commerce to communication and specialist tools."},
+ {title:"Engineering & infrastructure",description:"Application development, deployment systems and integration work, with an emphasis on maintainability and practical use."},
+ {title:"Research & collaboration",description:"Experiments and technical exploration that inform our work, alongside opportunities to build with others."}
 ];
-
-function ProductShowcase({published}:{published:readonly {slug:string;name:string}[]}){
-  const eligible=publicProductShowcase.flatMap(item=>{const match=published.find(p=>p.slug===item.slug);return match?[{...item,name:match.name}]:[];});
-  if(!eligible.length)return null;
-  return <div className="public-showcase" aria-label="Examples of existing public websites">
-    {eligible.map((item,index)=><a className={"public-showcase-item showcase-"+item.slug} href={item.href} key={item.slug}>
-      <PublicProductVisual slug={item.slug} priority={index===0}/>
-      <div className="public-showcase-caption"><div><strong>{item.name}</strong><span>{item.description}</span></div><span className="public-arrow" aria-hidden="true">↗</span></div>
-    </a>)}
-  </div>;
-}
-
 export default async function PlatformHome() {
-  const [{site},portfolio,showcase] = await Promise.all([
-    loadPublicOrganisationSite(),loadPublicPortfolio(parsePortfolioQuery({})),loadPublicShowcase(publicProductShowcase.map(item=>item.slug)),
-  ]);
-  const profile = site.organisation;
-  const sections = getPublicHomepageSections(site);
-  const featured = portfolio.items.filter(item=>item.featured).slice(0,3);
-  const selected = featured.length ? featured : portfolio.items.slice(0,3);
-  return <><SkipToContent/><div className="public-shell">
-    <PublicSiteHeader activePath="/" site={site}/>
-    <main id="main-content">
-      <section className="public-hero">
-        <div className="public-hero-copy">
-          <p className="public-kicker">Independent technology ecosystem</p>
-          <h1>{profile?.tagline || <>Independent by design.<br/><span>Connected by purpose.</span></>}</h1>
-          <p className="public-hero-summary">{profile?.summary || "We build independent software products, explore new technology and collaborate on digital experiences that solve real problems."}</p>
-          <div className="public-hero-actions"><a href="/portfolio" className="public-action public-action-primary">Explore our work <span aria-hidden="true">→</span></a><a href="/contact" className="public-action public-action-outline">Get in touch <span aria-hidden="true">↗</span></a></div>
-        </div>
-        <ProductShowcase published={showcase}/>
-      </section>
-      {sections.map(section=>{
-        if(section.key==="platform-areas") return <div key={section.key}>
-          {selected.length>0&&<section className="public-section public-selected">
-            <div className="public-section-heading"><h2>Selected work</h2><a href="/portfolio" className="public-text-link">View portfolio <span aria-hidden="true">→</span></a></div>
-            <div className="public-work-grid">{selected.map(item=><article key={item.slug} className="public-work-card">
-              {getPortfolioMedia(item.slug)&&<a className="public-work-image-link" href={"/portfolio/"+item.slug} aria-label={"View "+item.name}><PublicProductVisual slug={item.slug}/></a>}
-              <div className="public-work-copy"><div className="public-work-meta"><span>{lifecycleLabel(item.type)}</span><span>{lifecycleLabel(item.lifecycle)}</span></div>
-              <h3><a href={"/portfolio/"+item.slug}>{item.name}</a></h3><p>{item.summary}</p><a className="public-text-link" href={"/portfolio/"+item.slug}>Explore <span aria-hidden="true">→</span></a></div>
-            </article>)}</div>
-          </section>}
-          <section id="platform-areas" className="public-section public-discover">
-            <div className="public-section-heading"><h2>{section.title}</h2></div>
-            <div className="public-area-grid">{areas.map(area=><a className="public-area" href={area.href} key={area.href}><div><h3>{area.title}</h3><p>{area.description}</p></div><span className="public-arrow" aria-hidden="true">↗</span></a>)}</div>
-          </section></div>;
-        if(section.key==="principles") return <section key={section.key} id="principles" className="public-editorial">
-          <div><p className="public-eyebrow">Our approach</p><h2>{section.title}</h2></div>
-          <div><p>Useful technology should stand on its own. We build independent products and seek meaningful connections between them, without making anyone dependent on an entire ecosystem.</p><a className="public-text-link" href="/about">About TGG HUB <span aria-hidden="true">→</span></a></div>
-        </section>;
-        if(section.key==="about"&&profile) return <section key={section.key} id="about" className="public-section"><div className="public-section-heading"><h2>{section.title}</h2></div><p className="public-prose">{profile.description}</p><a href="/about" className="public-text-link">Read our story <span aria-hidden="true">→</span></a></section>;
-        return null;
-      })}
-      <section className="public-cta"><div><h2>Have something to build?</h2><p>Tell us about your idea, project or collaboration.</p></div><a href="/contact" className="public-action public-action-primary">Start a conversation <span aria-hidden="true">→</span></a></section>
-    </main><PublicSiteFooter site={site}/>
-  </div></>;
+ const [{site},portfolio,services,partnerships,resources]=await Promise.all([loadPublicOrganisationSite(),loadPublicPortfolio(parsePortfolioQuery({})),publicContent("service"),publicContent("partnership"),publicContent("resource")]);
+ const profile=site.organisation;
+ const sections=getPublicHomepageSections(site);
+ const selected=[...portfolio.items.filter(x=>x.featured),...portfolio.items.filter(x=>!x.featured)].slice(0,3);
+ // A resource directory that merely redirects to Portfolio is not a publication.
+ const publications=resources.entries.filter(x=>!x.href?.startsWith("/portfolio")).slice(0,3);
+ return <><SkipToContent/><div className="public-shell">
+ <PublicSiteHeader activePath="/" site={site}/>
+ <main id="main-content">
+  <section className="public-hero public-intro-hero">
+   <div className="public-hero-copy">
+    <p className="public-kicker">TGG HUB · Independent technology</p>
+    <h1>{profile?.tagline || "Independent by design. Connected by purpose."}</h1>
+    <p className="public-hero-summary">{profile?.summary || "We build independent software products, explore new technology and collaborate on useful digital experiences."}</p>
+    <div className="public-hero-actions"><a href="/portfolio" className="public-action public-action-primary">Explore our work <span aria-hidden="true">→</span></a><a href="/contact" className="public-action public-action-outline">Get in touch <span aria-hidden="true">↗</span></a></div>
+   </div>
+   <div className="public-focus-panel"><h2>What we do</h2>{focus.map(x=><article key={x.title}><h3>{x.title}</h3><p>{x.description}</p></article>)}</div>
+  </section>
+  {sections.map(section=>{
+   if(section.key==="platform-areas")return <div key={section.key} id="platform-areas">
+    {selected.length>0&&<section className="public-section public-selected"><div className="public-section-heading"><h2>Selected work</h2><a href="/portfolio" className="public-text-link">View portfolio <span aria-hidden="true">→</span></a></div>
+     <div className="public-work-grid">{selected.map(item=><article key={item.slug} className="public-work-card" data-work-slug={item.slug}>
+      {getPortfolioMedia(item.slug)&&<a className="public-work-image-link" href={"/portfolio/"+item.slug} aria-label={"View "+item.name}><PublicProductVisual slug={item.slug}/></a>}
+      <div className="public-work-copy"><div className="public-work-meta"><span>{lifecycleLabel(item.type)}</span><span>{lifecycleLabel(item.lifecycle)}</span></div><h3><a href={"/portfolio/"+item.slug}>{item.name}</a></h3><p>{item.summary}</p><a className="public-text-link" href={"/portfolio/"+item.slug}>View work <span aria-hidden="true">→</span></a></div>
+     </article>)}</div></section>}
+    {services.entries.length>0&&<section className="public-section"><div className="public-section-heading"><h2>Engineering services</h2><a href="/services" className="public-text-link">All services <span aria-hidden="true">→</span></a></div><p className="public-prose">We start with the problem and desired outcome before agreeing scope, delivery and commercial terms.</p><div className="public-home-list">{services.entries.map(x=><article key={x.slug}><h3><a href={"/services/"+x.slug}>{x.title}</a></h3><p>{x.description}</p></article>)}</div></section>}
+    {partnerships.entries.length>0&&<section className="public-section"><div className="public-section-heading"><h2>Work together</h2><a href="/partnerships" className="public-text-link">Collaboration opportunities <span aria-hidden="true">→</span></a></div><p className="public-prose">We welcome proposals with a defined objective and complementary capabilities. An opportunity is not an existing partnership.</p><div className="public-home-list">{partnerships.entries.map(x=><article key={x.slug}><h3><a href={"/partnerships/"+x.slug}>{x.title}</a></h3><p>{x.description}</p></article>)}</div></section>}
+    {publications.length>0&&<section className="public-section"><div className="public-section-heading"><h2>Research and publications</h2><a href="/resources" className="public-text-link">Resource library <span aria-hidden="true">→</span></a></div><div className="public-home-list">{publications.map(x=><article key={x.slug}><h3><a href={"/resources/"+x.slug}>{x.title}</a></h3><p>{x.description}</p></article>)}</div></section>}
+   </div>;
+   if(section.key==="principles")return <section key={section.key} id="principles" className="public-editorial"><div><p className="public-eyebrow">Our approach</p><h2>{section.title}</h2></div><div><p>Products should solve problems independently. Interoperability should be purposeful, not a requirement to adopt an entire ecosystem. Privacy and clear ownership guide the connections we build.</p><a className="public-text-link" href="/about">Our principles <span aria-hidden="true">→</span></a></div></section>;
+   if(section.key==="about"&&profile)return <section key={section.key} id="about" className="public-section"><div className="public-section-heading"><h2>{section.title}</h2><a href="/about" className="public-text-link">Organisation profile <span aria-hidden="true">→</span></a></div><p className="public-prose">Discover how TGG HUB brings independent products, commercial engineering, research and governance together under one organisational identity.</p></section>;
+   return null;
+  })}
+  <section className="public-cta"><div><h2>Have something to build?</h2><p>Tell us about your idea, project or collaboration.</p></div><a href="/contact" className="public-action public-action-primary">Start a conversation <span aria-hidden="true">→</span></a></section>
+ </main><PublicSiteFooter site={site}/>
+ </div></>;
 }

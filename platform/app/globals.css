@@ -303,3 +303,55 @@ html[data-appearance="dark"] :is(.hover\:bg-white,.hover\:bg-slate-50,.hover\:bg
 html[data-appearance="dark"] :is(.hover\:bg-blue-50,.focus-visible\:bg-blue-50):is(:hover,:focus-visible){background:#24466d;}
 html[data-appearance="dark"] :is(.hover\:text-blue-700,.hover\:text-blue-800):hover{color:#a7d1ff;}
 html[data-appearance="dark"] :focus-visible{outline-color:#8bc3ff;}
+
+/* Public experience refinement: usable type scales, measured density and compact navigation. */
+.public-intro-hero{grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:clamp(24px,4vw,64px);padding-block:clamp(32px,5vw,70px);}
+.public-hero h1{font-size:clamp(2.5rem,4.7vw,4.7rem);letter-spacing:-.055em;}
+.public-hero-summary{margin-top:18px;line-height:1.65;}
+.public-focus-panel{min-width:0;border-left:1px solid var(--line);padding-left:clamp(20px,3vw,42px);}
+.public-focus-panel>h2{font-size:1.25rem;margin-bottom:15px;}
+.public-focus-panel article{padding-block:15px;border-top:1px solid var(--line);}
+.public-focus-panel h3,.public-home-list h3{font-size:1.15rem;letter-spacing:-.025em;margin-bottom:6px;}
+.public-focus-panel p,.public-home-list p{color:var(--muted);line-height:1.6;font-size:.95rem;overflow-wrap:anywhere;}
+.public-home-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:20px;}
+.public-home-list article{border-top:1px solid var(--line);padding:16px 0;min-width:0;}
+.public-home-list h3 a:hover{color:var(--cobalt);}
+.public-page-intro h1{font-size:clamp(2.35rem,4.8vw,4.8rem);letter-spacing:-.055em;line-height:1.12;}
+.public-section h2,.public-cta h2,.public-editorial h2{font-size:clamp(1.55rem,2.7vw,2.7rem);line-height:1.15;}
+.public-footer-main{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px;}
+.public-footer-main>div:first-child{grid-column:auto;}
+.public-footer-bottom{align-items:center;}
+@media(max-width:860px){
+ .public-intro-hero{grid-template-columns:1fr;gap:24px;}
+ .public-focus-panel{border-left:0;padding-left:0;}
+ .public-focus-panel article{padding-block:12px;}
+ .public-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .public-footer-main>div:first-child{grid-column:1/-1;}
+}
+@media(max-width:600px){
+ .public-shell{padding-inline:clamp(13px,4vw,20px);}
+ .public-header{min-height:62px;padding-block:8px;}
+ .public-brand{width:126px;}
+ .public-menu-toggle{min-height:44px;padding:8px 11px;gap:8px;}
+ .public-nav-mobile[open] .public-menu-toggle{top:8px;}
+ .public-intro-hero{padding-block:26px 30px;gap:22px;}
+ .public-hero h1,.public-page-intro h1{font-size:clamp(1.95rem,7.8vw,2.75rem);line-height:1.14;letter-spacing:-.045em;}
+ .public-kicker{margin-bottom:10px;font-size:.7rem;}
+ .public-hero-summary,.public-page-intro p:not(.public-kicker){margin-top:12px;font-size:.96rem;line-height:1.58;}
+ .public-hero-actions{margin-top:18px;}
+ .public-action{min-height:44px;padding:10px 13px;gap:8px;font-size:.85rem;}
+ .public-section{padding-block:26px;}
+ .public-section-heading{margin-bottom:15px;gap:8px;}
+ .public-page-intro{padding-block:28px 22px;}
+ .public-work-grid,.public-portfolio-grid{gap:13px;}
+ .public-work-copy,.public-portfolio-copy{padding:16px;}
+ .public-work-card h3{font-size:1.35rem;margin:12px 0 8px;}
+ .public-work-card p{margin-bottom:12px;}
+ .public-home-list{grid-template-columns:1fr;gap:0;margin-top:12px;}
+ .public-cta{padding:20px;gap:18px;margin-block:20px 26px;}
+ .public-footer{padding:22px 16px;margin-top:12px;}
+ .public-footer-main{gap:20px 14px;}
+ .public-footer-main p{margin-top:10px;}
+ .public-footer ul{gap:8px;font-size:.84rem;}
+ .public-footer-bottom{margin-top:22px;padding-top:16px;}
+}

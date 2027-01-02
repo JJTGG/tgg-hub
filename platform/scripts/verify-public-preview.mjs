@@ -43,21 +43,21 @@ try {
       const organisation=await apiPage.request.get(new URL("/api/v1/organisation",url).href);
       assert(organisation.ok());assert((await organisation.json()).data);
       for(const resource of ["services","partnerships","resources","classifications","relationships"]){
-        const response=await apiPage.request.get(new URL("/api/v1/"+resource+"?limit=1",url).href);
+        const response=await apiPage.request.get(new URL("/api/v1/"+resource+"?limit=50",url).href);
         assert(response.ok(), resource+" public API unavailable");
         const collection=await response.json();
-        assert(Array.isArray(collection.data));assert(collection.data.length<=1);
-        if(["services","partnerships","resources"].includes(resource)&&collection.data.length){
-          const detail=await apiPage.request.get(new URL("/api/v1/"+resource+"/"+encodeURIComponent(collection.data[0].slug),url).href);
-          assert(detail.ok());assert.equal((await detail.json()).data.slug,collection.data[0].slug);
-          detailRoutes.push({route:"/"+resource+"/"+collection.data[0].slug,title:collection.data[0].title,resource});
+        assert(Array.isArray(collection.data));assert(collection.data.length<=50);
+        if(["services","partnerships","resources"].includes(resource))for(const entry of collection.data){
+          const detail=await apiPage.request.get(new URL("/api/v1/"+resource+"/"+encodeURIComponent(entry.slug),url).href);
+          assert(detail.ok());assert.equal((await detail.json()).data.slug,entry.slug);
+          detailRoutes.push({route:"/"+resource+"/"+entry.slug,title:entry.title,resource});
         }
       }
       console.log("PASS live public API collections, pagination, CORS, ETag, validation, access boundary and withdrawal");
     }
   }finally{await apiPage.close();}
   for (const width of [320, 390, 768, 1024, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: width<=600?2:1, isMobile:width<=600,hasTouch:width<=600 });
     try {
       for (const route of routes) {
         const response = await page.goto(new URL(route, url).href, { waitUntil: "domcontentloaded" });
@@ -68,6 +68,7 @@ try {
           viewport: document.documentElement.clientWidth,
           content: document.documentElement.scrollWidth,
         }));
+        assert.equal(dimensions.viewport,width,`${width}px ${route}: device-width viewport mismatch`);
         assert(dimensions.content <= dimensions.viewport + 1, `${width}px ${route}: page overflows ${JSON.stringify(dimensions)}`);
 
         if (route === "/") {
@@ -75,9 +76,12 @@ try {
           const desktop = page.locator(".public-nav-desktop");
           assert.equal(await mobile.isVisible(), width < 1040, `${width}px: mobile menu visibility`);
           assert.equal(await desktop.isVisible(), width >= 1040, `${width}px: desktop nav visibility`);
-          const imageLinks = page.locator(".public-showcase-item");
-          assert.equal(await imageLinks.count(), 3, "Expected three public visual references");
-          for (const img of await page.locator(".public-showcase img").all()) {
+          const cards = page.locator(".public-work-card[data-work-slug]");
+          const slugs = await cards.evaluateAll(items=>items.map(item=>item.getAttribute("data-work-slug")));
+          assert(slugs.length>0 && new Set(slugs).size===slugs.length,"Homepage work must be unique and published");
+          assert.equal(await page.locator(".public-showcase-item").count(),0,"Duplicate showcase remains");
+          if(width<=600){const heading=await page.locator(".public-hero h1").evaluate(el=>parseFloat(getComputedStyle(el).fontSize));assert(heading<=44,"Mobile hero typography is oversized");}
+          for (const img of await page.locator(".public-work-card img").all()) {
             await img.scrollIntoViewIfNeeded();
             await img.evaluate(async element => { await element.decode(); });
             assert(await img.evaluate(element => element.naturalWidth > 0), "Product image failed to load");
@@ -103,7 +107,11 @@ try {
             assert(await toggle.evaluate(el => el === document.activeElement), "Toggle did not regain focus");
           }
         }
-        if (["/contact","/services","/partnerships"].includes(route)) {
+        if (["/services","/partnerships"].includes(route)) assert.equal(await page.locator(".public-contact-form").count(),0,"Listing page must not duplicate detail form");
+        const footerHrefs=await page.locator("footer a[href]").evaluateAll(items=>items.map(x=>x.getAttribute("href")));
+        assert.equal(footerHrefs.filter(x=>x==="/contact").length,1,"Duplicate contact links");
+        assert.equal(footerHrefs.filter(x=>x==="/about").length,1,"Duplicate about links");
+        if (route === "/contact") {
           const form = page.locator(".public-contact-form");
           assert.equal(await form.getAttribute("action"), "/api/enquiries");
           assert.equal(await form.evaluate(el => el.checkValidity()), false);
@@ -121,7 +129,7 @@ try {
             });
             await form.getByRole("button",{name:"Submit enquiry"}).click();
             await form.getByText("Your enquiry has been received.").waitFor({state:"visible"});
-            assert.equal(payload.type,route==="/services"?"service":route==="/partnerships"?"partnership":"general");
+            assert.equal(payload.type,"general");
             assert.equal(payload.privacy,true);
             assert.match(payload.submissionId,/^[0-9a-f-]{36}$/i);
             await page.unroute("**/api/enquiries");
@@ -155,6 +163,8 @@ try {
         if(width===390&&detail.resource!=="resources"){
           const form=page.locator(".public-contact-form");
           assert(await form.getByText("Regarding: "+detail.title,{exact:true}).isVisible());
+          assert.equal(await form.locator("select[name=topic]").count(),0,"Context form must not ask for the selected topic again");
+          await form.locator("input[name=context-0]").fill("Context fixture (intercepted)");
           await form.getByLabel("Your name").fill("Browser QA");
           await form.getByLabel("Email address").fill("qa@example.com");
           await form.locator("textarea[name=message]").fill("Automated context verification. Not sent.");
@@ -164,10 +174,12 @@ try {
             payload=request.request().postDataJSON();
             await request.fulfill({status:201,contentType:"application/json",body:JSON.stringify({reference:"TGG-00112233445566778899AABB"})});
           });
-          await form.getByRole("button",{name:"Submit enquiry"}).click();
+          await form.getByRole("button",{name:/Submit (service enquiry|collaboration proposal)/}).click();
           await form.getByText("Your enquiry has been received.").waitFor({state:"visible"});
           assert.equal(payload.type,detail.resource==="services"?"service":"partnership");
           assert(payload.message.startsWith("Regarding: "+detail.title+"\n\n"));
+          assert(payload.message.includes("Context fixture (intercepted)"));
+          assert.notEqual(payload.topic,"other");
           await page.unroute("**/api/enquiries");
         }
         console.log(`PASS ${width}px ${detail.route}`);
