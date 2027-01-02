@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "./globals.css";
+import globalStyles from "./globals.css?inline";
 import { AppearanceProvider } from "@/src/components/appearance";
 
 export const viewport: Viewport = {width:"device-width",initialScale:1};
@@ -25,6 +25,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      {/* Keep the compiled stylesheet with the server-rendered document. A stale or
+          failed preview asset request must not turn the interface into raw HTML. */}
+      <head><style id="tgg-hub-global-css" dangerouslySetInnerHTML={{ __html: globalStyles }} /></head>
       <body><AppearanceProvider>{children}</AppearanceProvider></body>
     </html>
   );
