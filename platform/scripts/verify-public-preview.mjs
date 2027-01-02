@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { mkdir } from "node:fs/promises";
+const screenshotDir=process.env.PLATFORM_SCREENSHOT_DIR;
 
 const url = process.env.PLATFORM_PREVIEW_URL;
 const toolDir = process.env.BROWSER_TOOL_DIR;
@@ -36,6 +38,13 @@ async function assertPublicStyles(page, label) {
   const visibleLogo = logos.filter({visible:true});
   await visibleLogo.evaluate(async el => { await el.decode(); });
   assert(await visibleLogo.evaluate(el => el.naturalWidth > 0), label + ": visible brand image failed to load");
+  const logoWidth=await visibleLogo.evaluate(el=>el.getBoundingClientRect().width);
+  assert(logoWidth>=170, label + ": brand is disproportionately small");
+  const desktop=page.locator(".public-nav-desktop");
+  if(await desktop.isVisible()) {
+    const rows=await desktop.locator("a").evaluateAll(links=>new Set(links.map(link=>Math.round(link.getBoundingClientRect().top+link.getBoundingClientRect().height/2))).size);
+    assert(rows<=2,label+": desktop navigation wraps excessively");
+  }
 }
 
 // Reproduce a missing external stylesheet and absent hydration on a clean mobile document.
@@ -61,7 +70,7 @@ async function verifyStandaloneMobileDocument(browser) {
     }));
     assert.equal(dimensions.viewport,390);
     assert(dimensions.width<=391,"Unstyled oversized content");
-    assert(dimensions.hero>=30&&dimensions.hero<=44,"Incorrect mobile hero typography");
+    assert(dimensions.hero>=28&&dimensions.hero<=32,"Incorrect mobile hero typography");
     assert(await page.locator(".public-nav-mobile").isVisible());
     assert(!(await page.locator(".public-nav-desktop").isVisible()));
     console.log("PASS standalone Android-sized document with external CSS and JavaScript blocked");
@@ -116,7 +125,7 @@ try {
       console.log("PASS live public API collections, pagination, CORS, ETag, validation, access boundary and withdrawal");
     }
   }finally{await apiPage.close();}
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 920, 1024, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: width<=600?2:1, isMobile:width<=600,hasTouch:width<=600 });
     try {
       for (const route of routes) {
@@ -131,23 +140,33 @@ try {
         }));
         assert.equal(dimensions.viewport,width,`${width}px ${route}: device-width viewport mismatch`);
         assert(dimensions.content <= dimensions.viewport + 1, `${width}px ${route}: page overflows ${JSON.stringify(dimensions)}`);
+        if(screenshotDir && [390,768,1440].includes(width)) {
+          await mkdir(screenshotDir,{recursive:true});
+          for(const img of await page.locator("main img").all()) {await img.scrollIntoViewIfNeeded();await img.evaluate(el=>el.decode());}
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.screenshot({path:path.join(screenshotDir,`${width}-${route.slice(1)||"home"}.png`),fullPage:true,animations:"disabled"});
+        }
+        if(route === "/" || route === "/portfolio") {
+          const gaps=await page.locator(".public-work-card:not(:has(.public-product-visual)),.public-portfolio-entry:not(:has(.public-product-visual))").evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().height-card.firstElementChild.getBoundingClientRect().height));
+          assert(gaps.every(gap=>gap<=4),`${width}px ${route}: text-only portfolio card stretched unnecessarily`);
+        }
 
         if (route === "/") {
           const mobile = page.locator(".public-nav-mobile");
           const desktop = page.locator(".public-nav-desktop");
-          assert.equal(await mobile.isVisible(), width < 1040, `${width}px: mobile menu visibility`);
-          assert.equal(await desktop.isVisible(), width >= 1040, `${width}px: desktop nav visibility`);
+          assert.equal(await mobile.isVisible(), width < 920, `${width}px: mobile menu visibility`);
+          assert.equal(await desktop.isVisible(), width >= 920, `${width}px: desktop nav visibility`);
           const cards = page.locator(".public-work-card[data-work-slug]");
           const slugs = await cards.evaluateAll(items=>items.map(item=>item.getAttribute("data-work-slug")));
           assert(slugs.length>0 && new Set(slugs).size===slugs.length,"Homepage work must be unique and published");
           assert.equal(await page.locator(".public-showcase-item").count(),0,"Duplicate showcase remains");
-          if(width<=600){const heading=await page.locator(".public-hero h1").evaluate(el=>parseFloat(getComputedStyle(el).fontSize));assert(heading<=44,"Mobile hero typography is oversized");}
+          if(width<=600){const heading=await page.locator(".public-hero h1").evaluate(el=>parseFloat(getComputedStyle(el).fontSize));assert(heading>=28&&heading<=32,"Mobile hero typography is oversized");}
           for (const img of await page.locator(".public-work-card img").all()) {
             await img.scrollIntoViewIfNeeded();
             await img.evaluate(async element => { await element.decode(); });
             assert(await img.evaluate(element => element.naturalWidth > 0), "Product image failed to load");
           }
-          if (width < 1040) {
+          if (width < 920) {
             await page.locator(".public-brand").scrollIntoViewIfNeeded();
             const toggle = mobile.locator("summary");
             const links = mobile.locator("nav");

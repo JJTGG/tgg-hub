@@ -37,17 +37,17 @@ export default async function PortfolioPage({searchParams}:{searchParams:Promise
         </div>
         <button className="mt-5 public-action public-action-primary" type="submit">Apply filters</button></details>
       </form>
-      <section aria-labelledby="portfolio-results" className="py-9 sm:py-12">
+      <section aria-labelledby="portfolio-results" className="public-portfolio-results">
         <h2 id="portfolio-results" className="text-xl font-semibold text-slate-950">{result.available?result.total+" "+(result.total===1?"result":"results"):"Portfolio unavailable"}</h2>
         {!result.available?<p className="mt-4 rounded-xl border border-slate-200 p-5 text-sm text-slate-600">Published records could not be loaded. Please try again later.</p>:result.items.length===0?<div className="mt-5 rounded-xl border border-dashed border-slate-300 p-8 text-slate-600"><p>{query.page>pages?"This page is outside the available results.":query.q||Object.keys(groupLabels).some(k=>query[k as keyof typeof groupLabels].length)||query.type.length||query.lifecycle.length?"No published records match these filters.":"No portfolio records have been published yet."}</p><a href="/portfolio" className="mt-3 inline-block text-sm font-semibold text-blue-700">View all records</a></div>:<div className="public-portfolio-grid mt-5">
           {result.items.map(item=><article key={item.slug} className="public-portfolio-entry">
             <PublicProductVisual slug={item.slug}/><div className="public-portfolio-copy">
             <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wide text-blue-700">{lifecycleLabel(item.type)}</span><span className="text-xs font-medium text-slate-600">{lifecycleLabel(item.lifecycle)}</span></div>
-            <h3 className="mt-5 text-2xl font-semibold tracking-tight text-slate-950"><a href={"/portfolio/"+item.slug} className="hover:text-blue-700">{item.name}</a></h3>
+            <h3 className="public-portfolio-title font-semibold tracking-tight text-slate-950"><a href={"/portfolio/"+item.slug} className="hover:text-blue-700">{item.name}</a></h3>
             <p className="mt-2 text-sm leading-6 text-slate-600">{item.summary}</p>
             <p className="mt-3 text-xs font-medium text-slate-500">{attributionLabels[item.attribution]}</p>
             <div className="mt-4 flex flex-wrap gap-2">{item.categories.slice(0,4).map(cat=><span key={cat} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">{cat}</span>)}</div>
-            <a href={"/portfolio/"+item.slug} className="mt-auto pt-5 public-text-link">View {item.type} <span aria-hidden="true">→</span></a>
+            <a href={"/portfolio/"+item.slug} className="public-portfolio-link public-text-link">View {item.type} <span aria-hidden="true">→</span></a>
           </div></article>)}
         </div>}
         {result.available&&pages>1?<nav aria-label="Portfolio result pages" className="mt-8 flex flex-wrap gap-2">

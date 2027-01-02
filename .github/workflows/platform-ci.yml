@@ -280,4 +280,15 @@ jobs:
           "$BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium
 
       - name: Check live public routes at phone, tablet and desktop widths
+        env:
+          PLATFORM_SCREENSHOT_DIR: ${{ runner.temp }}/tgg-public-screenshots
         run: node platform/scripts/verify-public-preview.mjs
+
+      - name: Preserve public layout screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-layout-screenshots
+          path: ${{ runner.temp }}/tgg-public-screenshots
+          if-no-files-found: warn
+          retention-days: 7
